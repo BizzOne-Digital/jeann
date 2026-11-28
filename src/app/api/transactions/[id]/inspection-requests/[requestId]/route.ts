@@ -8,11 +8,12 @@ import { decideInspectionRequest, withdrawInspectionRequest } from "@/lib/transa
 export const runtime = "nodejs";
 
 const decideSchema = z.object({
-  status: z.enum(["granted", "declined", "report_received"]),
+  // Finekarts must allow the buyer's inspection, so a request cannot be declined: staff only record that the report arrived.
+  status: z.enum(["granted", "report_received"]),
   note: z.string().trim().max(1000).optional(),
 });
 
-/** Staff only: grant or decline the request, and record that the report has been received. */
+/** Staff only: record that the inspection report has been received (a request is granted when it is made). */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string; requestId: string }> }) {
   try {
     const auth = await requireApiAuth({ permissions: "documents:write" });

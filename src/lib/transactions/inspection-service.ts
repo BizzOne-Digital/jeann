@@ -18,6 +18,14 @@ export const INSPECTION_STATUS_LABEL: Record<InspectionRequestStatus, string> = 
 
 export const INSPECTION_REPORT_TITLE = "Inspection report at the loading port";
 
+/**
+ * Whoever conducts the inspection, the report must match the order (client, 2026-11-28): quality and quantity, specifications,
+ * loading and discharge port, and incoterms. This is the only text the supplier order carries about the inspection: the supplier
+ * is never told who the buyer is, and the buyer is never told who the supplier is.
+ */
+export const INSPECTION_MATCH_NOTE =
+  "The inspection report must match the order: quality and quantity, specifications, loading port and discharge port, and incoterms. The goods must be made available for inspection at the loading port.";
+
 export type InspectionRequestView = {
   id: string;
   inspectionCompany: string;
@@ -86,8 +94,13 @@ export async function createInspectionRequest(input: {
     loadingPort: input.loadingPort || undefined,
     requestedBy: input.requestedBy,
     requestedByUserId: new Types.ObjectId(input.userId),
-    status: "requested",
+    // Finekarts is the buyer's supplier and must allow the inspection: a request is always granted, there is nothing to approve.
+    status: "granted",
+    decisionNote: "Granted: the buyer may always inspect the goods at the loading port.",
+    decidedAt: new Date(),
+    decidedByUserId: new Types.ObjectId(input.userId),
   });
+  await ensureInspectionReportItem(row._id, input.userId);
   await writeAuditEvent({
     action: "inspection_request.created",
     targetType: "transaction",
@@ -116,9 +129,9 @@ export async function ensureInspectionReportItem(requestId: Types.ObjectId | str
     .select("_id organizationId")
     .lean();
   if (!supplierOrder) return null;
-  const details = [request.inspectionCompany && "Inspection company: " + request.inspectionCompany, request.loadingPort && "Loading port: " + request.loadingPort, request.scope]
+  const details = [INSPECTION_MATCH_NOTE, request.inspectionCompany && "Inspection company: " + request.inspectionCompany, request.loadingPort && "Loading port: " + request.loadingPort]
     .filter(Boolean)
-    .join(". ");
+    .join(" ");
   const item = await RequestedDocument.create({
     transactionId: supplierOrder._id,
     organizationId: supplierOrder.organizationId,
@@ -185,7 +198,8 @@ export async function withdrawInspectionRequest(input: { transactionId: string; 
   };
   if (input.onlyIfOwnAndRequested) {
     filter.requestedBy = "buyer";
-    filter.status = "requested";
+    // A request is granted as soon as it is made; the buyer can still withdraw it until the report has been received.
+    filter.status = { $in: ["requested", "granted"] };
   }
   const row = await InspectionRequest.findOne(filter);
   if (!row) return false;

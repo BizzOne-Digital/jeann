@@ -29,7 +29,6 @@ export function InspectionRequestPanel({ transactionId, isStaff }: { transaction
   const [company, setCompany] = useState("");
   const [port, setPort] = useState("");
   const [scope, setScope] = useState("");
-  const [note, setNote] = useState("");
 
   const load = useCallback(() => {
     fetch(base, { credentials: "same-origin" })
@@ -90,8 +89,9 @@ export function InspectionRequestPanel({ transactionId, isStaff }: { transaction
       <div>
         <h2 className="font-semibold text-[var(--navy)]">Inspection at the loading port</h2>
         <p className="mt-1 text-xs text-[var(--stone)]">
-          Ask for the goods to be inspected at the loading port. Finekarts reviews the request and, once it is granted, collects the
-          inspection report from the supplier and gives it to you.
+          You may have the goods inspected at the loading port, by the inspection company of your choice. Your request is granted as
+          soon as you make it. Finekarts arranges access for the inspection and gives you the report. Whoever inspects, the report must
+          match your order: quality and quantity, specifications, loading port and discharge port, and incoterms.
         </p>
       </div>
 
@@ -119,17 +119,7 @@ export function InspectionRequestPanel({ transactionId, isStaff }: { transaction
                 <div className="flex flex-wrap items-center gap-2">
                   {isStaff ? (
                     <>
-                      {it.status === "requested" ? (
-                        <>
-                          <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={() => call(`${base}/${it.id}`, "PATCH", { status: "granted", note: note.trim() || undefined })}>
-                            Grant
-                          </button>
-                          <button type="button" className="btn text-xs" disabled={busy} onClick={() => call(`${base}/${it.id}`, "PATCH", { status: "declined", note: note.trim() || undefined })}>
-                            Decline
-                          </button>
-                        </>
-                      ) : null}
-                      {it.status === "granted" ? (
+                      {it.status === "granted" || it.status === "requested" ? (
                         <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={() => call(`${base}/${it.id}`, "PATCH", { status: "report_received" })}>
                           Report received
                         </button>
@@ -138,7 +128,7 @@ export function InspectionRequestPanel({ transactionId, isStaff }: { transaction
                         Remove
                       </button>
                     </>
-                  ) : it.requestedBy === "buyer" && it.status === "requested" ? (
+                  ) : it.requestedBy === "buyer" && (it.status === "requested" || it.status === "granted") ? (
                     <button type="button" className="btn text-xs" disabled={busy} onClick={() => call(`${base}/${it.id}`, "DELETE")}>
                       Withdraw
                     </button>
@@ -149,10 +139,6 @@ export function InspectionRequestPanel({ transactionId, isStaff }: { transaction
           ))}
         </ul>
       )}
-
-      {isStaff && items.some((i) => i.status === "requested") ? (
-        <input className="field" placeholder="Note to the buyer with the decision (optional)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-      ) : null}
 
       <form onSubmit={add} className="space-y-2 border-t border-[var(--line)] pt-4">
         <p className="text-sm font-medium text-[var(--navy)]">Request an inspection</p>
