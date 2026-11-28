@@ -11,6 +11,30 @@ function adminNotifyEmail() {
   return env.ADMIN_NOTIFY_EMAIL || env.INITIAL_ADMIN_EMAIL || null;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/**
+ * The admin decides a buyer from the email: two clearly labelled buttons (and the plain link for mail programs that show
+ * text only). Both open the confirmation page, where nothing is decided until the admin presses a button there, so a mail
+ * scanner that opens the links cannot approve or decline anything.
+ */
+function decisionHtml(input: { intro: string; details: string[]; decisionUrl: string; adminUrl: string }): string {
+  const url = escapeHtml(input.decisionUrl);
+  const button = (label: string, color: string) =>
+    `<a href="${url}" style="display:inline-block;padding:12px 22px;margin:0 8px 8px 0;border-radius:6px;background:${color};color:#ffffff;text-decoration:none;font-weight:bold;font-family:Arial,sans-serif;font-size:14px">${label}</a>`;
+  return [
+    `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1a2433;line-height:1.5">`,
+    `<p>${escapeHtml(input.intro)}</p>`,
+    `<p>${input.details.map(escapeHtml).join("<br>")}</p>`,
+    `<p>${button("APPROVE this buyer", "#1f7a4d")}${button("DECLINE this buyer", "#b3261e")}</p>`,
+    `<p style="font-size:12px;color:#5a6575">Both buttons open the decision page. Nothing is decided until you press Approve or Decline there.</p>`,
+    `<p style="font-size:12px;color:#5a6575">Link: <a href="${url}">${url}</a><br>To check more details first: <a href="${escapeHtml(input.adminUrl)}">open the buyer in the admin</a>. The link works for 14 days.</p>`,
+    `</div>`,
+  ].join("");
+}
+
 export async function notifyAdminNewBuyerRegistration(input: {
   organizationName: string;
   contactName: string;
@@ -21,9 +45,11 @@ export async function notifyAdminNewBuyerRegistration(input: {
   const to = adminNotifyEmail();
   if (!to) return;
 
+  const decisionUrl = `${appUrl()}/buyer-decision?token=${encodeURIComponent(signBuyerDecisionToken(input.organizationId))}`;
+  const adminUrl = `${appUrl()}/admin/buyers/${input.organizationId}`;
   await sendEmail({
     to: { email: to, name: "Finekarts Admin" },
-    subject: `New buyer registration — ${input.organizationName}`,
+    subject: `New buyer registration, approve or decline — ${input.organizationName}`,
     text: [
       "A new buyer organization registered on Finekarts.",
       "",
@@ -31,8 +57,19 @@ export async function notifyAdminNewBuyerRegistration(input: {
       `Contact: ${input.contactName} <${input.contactEmail}>`,
       `Country: ${input.country}`,
       "",
-      `Review in admin: ${appUrl()}/admin/buyers/${input.organizationId}`,
+      "APPROVE or DECLINE this buyer (opens a page with the two buttons, nothing is decided until you press one):",
+      decisionUrl,
+      "",
+      `To check more details first, open the buyer in the admin: ${adminUrl}`,
+      "",
+      "The link works for 14 days.",
     ].join("\n"),
+    html: decisionHtml({
+      intro: "A new buyer organization registered on Finekarts.",
+      details: [`Company: ${input.organizationName}`, `Contact: ${input.contactName} <${input.contactEmail}>`, `Country: ${input.country}`],
+      decisionUrl,
+      adminUrl,
+    }),
     tags: ["buyer-registration", "admin"],
     metadata: { organizationId: input.organizationId },
   });
@@ -86,6 +123,12 @@ export async function notifyBuyerProfileSubmitted(input: {
         "",
         "The link works for 14 days.",
       ].join("\n"),
+      html: decisionHtml({
+        intro: "A buyer submitted its company profile and is waiting for your decision.",
+        details: [`Company: ${input.organizationName}`, `Contact: ${input.contactName} <${input.contactEmail}>`],
+        decisionUrl,
+        adminUrl: `${appUrl()}/admin/buyers/${input.organizationId}`,
+      }),
       tags: ["buyer-submitted", "admin"],
       metadata: { organizationId: input.organizationId },
     });
