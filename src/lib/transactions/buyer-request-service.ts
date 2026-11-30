@@ -4,6 +4,7 @@ import { allocateProductOrderNumber, parseProductOrderNumber, withIncoterm } fro
 import { hashIp } from "@/lib/db/ids";
 import { money, mulMoney } from "@/lib/finance/money";
 import { notifyAdmins } from "@/lib/notifications/service";
+import { getEnv } from "@/lib/config/env";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import type { PurchaseRequestStatus } from "@/models/PurchaseRequest";
@@ -158,9 +159,17 @@ export async function submitBuyerRequest(input: {
     type: "buyer_request_submitted",
     title: "Buyer purchase request submitted",
     body: `${doc.productName} — ${doc.reference}`,
-    href: `/admin/buyer-requests`,
-    emailSubject: "New buyer purchase request",
-    emailText: `Request ${doc.reference} submitted for review.`,
+    href: `/admin/buyer-requests/${doc._id}`,
+    emailSubject: `New buyer request ${doc.reference} — ${doc.productName}`,
+    emailText: [
+      `A buyer submitted request ${doc.reference}.`,
+      "",
+      `Company: ${doc.contactCompany ?? "n/a"}`,
+      `Product: ${doc.productName}${doc.quantity ? `, ${doc.quantity} ${doc.unit ?? ""}`.trimEnd() : ""}`,
+      "",
+      "Open it to read the details and reply to the buyer:",
+      `${getEnv().APP_URL.replace(/\/$/, "")}/admin/buyer-requests/${doc._id}`,
+    ].join("\n"),
   });
 
   return doc;

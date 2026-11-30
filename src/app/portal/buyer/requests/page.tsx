@@ -8,6 +8,8 @@ import { PortalPage } from "@/components/portal/PortalPage";
 export default async function RequestsPage() {
   const session = await requirePortalAccess("buyer");
   let rows: Array<{
+    id: string;
+    staffMessage?: string;
     reference: string;
     productName: string;
     status: string;
@@ -30,6 +32,14 @@ export default async function RequestsPage() {
         .limit(50)
         .lean();
       rows = docs.map((d) => ({
+        id: String(d._id),
+        // What Finekarts wrote back: a request for more information, or the reason a request was declined.
+        staffMessage:
+          d.status === "more_information_required"
+            ? d.reviewComments
+            : d.status === "declined"
+              ? d.declineReason
+              : undefined,
         reference: d.reference,
         productName: d.productName,
         status: d.status,
@@ -54,6 +64,19 @@ export default async function RequestsPage() {
           Submit new request
         </Link>
       </div>
+      {rows.filter((r) => r.status === "more_information_required" || (r.status === "declined" && r.staffMessage)).map((r) => (
+        <div key={r.id} className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium">
+            {r.status === "declined" ? "Finekarts declined" : "Finekarts needs more information on"} {r.reference} ({r.productName})
+          </p>
+          {r.staffMessage ? <p className="mt-1 whitespace-pre-line">{r.staffMessage}</p> : null}
+          {r.status === "more_information_required" ? (
+            <Link className="btn btn-primary mt-3 inline-flex text-sm" href={`/portal/buyer/new-request?edit=${r.id}`}>
+              Reply: update the request and submit it again
+            </Link>
+          ) : null}
+        </div>
+      ))}
       {rows.length === 0 ? (
         <EmptyState
           title="No purchase requests yet"

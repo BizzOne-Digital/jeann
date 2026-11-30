@@ -24,29 +24,48 @@ type Mode =
   | "invoice"
   | "banking";
 
-export function BuyerPurchaseOrderWorkspace() {
+/** A request that Finekarts sent back for more information, reopened so the buyer can change it and submit it again. */
+export type BuyerRequestInitial = {
+  id: string;
+  reference: string;
+  staffMessage?: string;
+  productName?: string;
+  productId?: string;
+  specificationVersionId?: string;
+  quantity?: string;
+  destinationPort?: string;
+  destinationCountry?: string;
+  incoterm?: "FOB" | "CIF";
+  pricePerMt?: string;
+  requestedSpecification?: string;
+  packaging?: string;
+  paymentTermId?: string;
+  notes?: string;
+};
+
+export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerRequestInitial } = {}) {
   const [mode, setMode] = useState<Mode>("icpo_form");
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [productName, setProductName] = useState("");
+  const [productName, setProductName] = useState(initial?.productName ?? "");
   // Chosen from the product list: the order reference is created as soon as a product is chosen.
-  const [productId, setProductId] = useState("");
-  const [specificationVersionId, setSpecificationVersionId] = useState("");
-  const [draftId, setDraftId] = useState("");
-  const [orderReference, setOrderReference] = useState("");
+  const [productId, setProductId] = useState(initial?.productId ?? "");
+  const [specificationVersionId, setSpecificationVersionId] = useState(initial?.specificationVersionId ?? "");
+  const [draftId, setDraftId] = useState(initial?.id ?? "");
+  const [orderReference, setOrderReference] = useState(initial?.reference ?? "");
   const [pickedProduct, setPickedProduct] = useState<PickerProduct | null>(null);
-  const [quantity, setQuantity] = useState("");
-  const [destinationPort, setDestinationPort] = useState("");
-  const [destinationCountry, setDestinationCountry] = useState("");
-  const [incoterm, setIncoterm] = useState<"FOB" | "CIF">("CIF");
-  const [pricePerMt, setPricePerMt] = useState("");
-  const [requestedSpecification, setRequestedSpecification] = useState("");
-  const [packaging, setPackaging] = useState("");
-  const [paymentTermId, setPaymentTermId] = useState("");
-  const [notes, setNotes] = useState("");
+  const [quantity, setQuantity] = useState(initial?.quantity ?? "");
+  const [destinationPort, setDestinationPort] = useState(initial?.destinationPort ?? "");
+  const [destinationCountry, setDestinationCountry] = useState(initial?.destinationCountry ?? "");
+  const [incoterm, setIncoterm] = useState<"FOB" | "CIF">(initial?.incoterm ?? "CIF");
+  const [pricePerMt, setPricePerMt] = useState(initial?.pricePerMt ?? "");
+  const [requestedSpecification, setRequestedSpecification] = useState(initial?.requestedSpecification ?? "");
+  const [packaging, setPackaging] = useState(initial?.packaging ?? "");
+  const [paymentTermId, setPaymentTermId] = useState(initial?.paymentTermId ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
   const [icpoLegalAck, setIcpoLegalAck] = useState(false);
   const [discussFirst, setDiscussFirst] = useState(true);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -58,9 +77,11 @@ export function BuyerPurchaseOrderWorkspace() {
         const items = data.items ?? [];
         setPaymentTerms(items);
         const preferred = items.find((t) => t.preferred);
-        if (preferred) setPaymentTermId(preferred.id);
+        if (preferred && !initial?.paymentTermId) setPaymentTermId(preferred.id);
       })
       .catch(() => setPaymentTerms([]));
+    // Runs once on opening: the payment term of a reopened request must not be replaced by the preferred one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function createDraft(payload: Record<string, unknown>) {
@@ -243,6 +264,13 @@ export function BuyerPurchaseOrderWorkspace() {
       }
     >
       <div className="space-y-6">
+        {initial?.staffMessage ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-medium">Finekarts asks you for more information on {initial.reference}</p>
+            <p className="mt-1 whitespace-pre-line">{initial.staffMessage}</p>
+            <p className="mt-2 text-xs">Change what is needed below and submit it again. Finekarts receives it and replies.</p>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {(
             [

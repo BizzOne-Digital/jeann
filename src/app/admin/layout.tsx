@@ -10,6 +10,7 @@ const NAV: Array<{ label: string; href: string }> = [
   { label: "Products", href: "/admin/products" },
   { label: "Trade Alert", href: "/admin/trade-alert" },
   { label: "Packaging", href: "/admin/packaging" },
+  { label: "Buyer Requests", href: "/admin/buyer-requests" },
   { label: "Purchase Requests", href: "/admin/purchase-requests" },
   { label: "Trade Offers", href: "/admin/trade-offers" },
   { label: "Transactions", href: "/admin/transactions" },
