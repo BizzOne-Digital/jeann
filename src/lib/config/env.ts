@@ -131,8 +131,27 @@ export function getEnv(): AppEnv {
       .join("; ");
     throw new Error(`Invalid environment configuration: ${message}`);
   }
-  cached = parsed.data;
+  cached = withLiveSiteUrl(parsed.data, process.env);
   return cached;
+}
+
+/**
+ * On the live Vercel site the links in emails (for example the Approve and Decline links) must point to the live site.
+ * If APP_URL was left as the local address, the email links opened "localhost refused to connect" (reported 2026-11-29),
+ * so on production a local APP_URL is replaced by the production address that Vercel provides.
+ */
+export function withLiveSiteUrl(env: AppEnv, source: Record<string, string | undefined>): AppEnv {
+  if (source.VERCEL_ENV !== "production") return env;
+  let host = "";
+  try {
+    host = new URL(env.APP_URL).hostname;
+  } catch {
+    host = "";
+  }
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0";
+  const live = source.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (!isLocal || !live) return env;
+  return { ...env, APP_URL: live.startsWith("http") ? live : "https://" + live };
 }
 
 export function getSessionSecret(): string {
