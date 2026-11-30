@@ -31,6 +31,7 @@ export default async function BuyerOnboardingPage() {
       onboardingStatus={status.organization.onboardingStatus ?? "pending"}
       verificationNotes={status.organization.verificationNotes}
       steps={status.steps}
+      pendingTerms={status.pendingTerms}
       canTrade={status.canTrade}
       cisStatus={status.cis?.status}
       reviewComments={status.cis?.reviewComments}

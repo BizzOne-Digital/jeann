@@ -85,6 +85,16 @@ export function requiredTermsKeysFor(orgType: string | undefined): string[] | nu
   return null;
 }
 
+/** Keeps the newest version of each terms document (by key). */
+export function latestVersionPerKey<T extends { key: string; version: number }>(docs: T[]): T[] {
+  const latest = new Map<string, T>();
+  for (const doc of docs) {
+    const current = latest.get(doc.key);
+    if (!current || doc.version > current.version) latest.set(doc.key, doc);
+  }
+  return [...latest.values()];
+}
+
 export async function loadOnboardingStatusForUser(userId: string, organizationId: string) {
   const { User, CisProfile, TermsAcceptance, TermsDocument } = await import("@/models");
   const user = await User.findById(userId).lean();
@@ -98,11 +108,14 @@ export async function loadOnboardingStatusForUser(userId: string, organizationId
   // A buyer accepts the buyer terms and a supplier the supplier terms. Counting every published document made onboarding
   // impossible once the supplier terms were published: the buyer was asked to accept terms it is never shown (reported 2026-11-30).
   const requiredKeys = requiredTermsKeysFor(org.type);
-  const requiredTerms = await TermsDocument.find({
+  const publishedTerms = await TermsDocument.find({
     requiresAcceptance: true,
     publishedAt: { $ne: null },
     ...(requiredKeys ? { key: { $in: requiredKeys } } : {}),
   }).lean();
+  // Only the newest published version of each document has to be accepted. Registration records the newest version too, so
+  // an older published version of the same document must never keep the organization blocked.
+  const requiredTerms = latestVersionPerKey(publishedTerms);
 
   const acceptances = await TermsAcceptance.find({
     userId: new Types.ObjectId(userId),
@@ -113,9 +126,10 @@ export async function loadOnboardingStatusForUser(userId: string, organizationId
     acceptances.map((a) => `${a.termsKey}:${a.termsVersion}`),
   );
 
-  const termsComplete = requiredTerms.every((doc) =>
-    acceptedKeys.has(`${doc.key}:${doc.version}`),
-  );
+  const pendingTerms = requiredTerms
+    .filter((doc) => !acceptedKeys.has(`${doc.key}:${doc.version}`))
+    .map((doc) => ({ key: doc.key, version: doc.version, title: doc.title, body: doc.body }));
+  const termsComplete = pendingTerms.length === 0;
 
   const { getEnv } = await import("@/lib/config/env");
   const { isSmsConfigured } = await import("@/lib/auth/verification-policy");
@@ -150,6 +164,8 @@ export async function loadOnboardingStatusForUser(userId: string, organizationId
         }
       : null,
     steps,
+    /** Terms that were published after the organization registered, or that it has not accepted yet. */
+    pendingTerms,
     canTrade: canAccessTradingFunctions({
       orgStatus: org.status,
       orgOnboardingStatus: org.onboardingStatus,

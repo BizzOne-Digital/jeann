@@ -1,7 +1,7 @@
 const LABELS: Record<string, string> = {
   email_verification: "verify your email",
   phone_verification: "verify your phone number",
-  terms_acceptance: "accept the required terms",
+  terms_acceptance: "accept the required terms (open Onboarding in the menu and press Accept)",
   cis_kyb: "complete your company profile",
   cis_kyb_not_approved: "company profile approval by our team",
   admin_review: "admin review of your company profile",
