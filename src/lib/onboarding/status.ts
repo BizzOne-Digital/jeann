@@ -78,6 +78,13 @@ export function canAccessTradingFunctions(input: {
   return input.steps.filter((s) => s.required).every((s) => s.complete);
 }
 
+/** The terms an organization has to accept, by its type. Other types keep the earlier rule (every published document). */
+export function requiredTermsKeysFor(orgType: string | undefined): string[] | null {
+  if (orgType === "buyer") return ["buyer_portal_terms", "privacy_notice", "confidentiality_agreement"];
+  if (orgType === "supplier") return ["supplier_portal_terms", "privacy_notice", "confidentiality_agreement"];
+  return null;
+}
+
 export async function loadOnboardingStatusForUser(userId: string, organizationId: string) {
   const { User, CisProfile, TermsAcceptance, TermsDocument } = await import("@/models");
   const user = await User.findById(userId).lean();
@@ -88,9 +95,13 @@ export async function loadOnboardingStatusForUser(userId: string, organizationId
     .sort({ version: -1 })
     .lean();
 
+  // A buyer accepts the buyer terms and a supplier the supplier terms. Counting every published document made onboarding
+  // impossible once the supplier terms were published: the buyer was asked to accept terms it is never shown (reported 2026-11-30).
+  const requiredKeys = requiredTermsKeysFor(org.type);
   const requiredTerms = await TermsDocument.find({
     requiresAcceptance: true,
     publishedAt: { $ne: null },
+    ...(requiredKeys ? { key: { $in: requiredKeys } } : {}),
   }).lean();
 
   const acceptances = await TermsAcceptance.find({
