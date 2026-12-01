@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PortalPage } from "@/components/portal/PortalPage";
 import { StatPill } from "@/components/portal/StatPill";
 import { tryConnectMongo, isMongoConfigured } from "@/lib/db/mongoose";
+import { countOrdersToForward, countVerifiedSuppliers } from "@/lib/transactions/supplier-forwarding";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function AdminPage() {
 
   if (conn) {
     const models = await import("@/models");
+    const [toForward, verifiedSuppliers] = await Promise.all([countOrdersToForward(), countVerifiedSuppliers()]);
     const [waiting, ready, buyersWaiting, offersWaiting, docsToReview, open, productCount, userCount] = await Promise.all([
       models.PurchaseRequest.countDocuments({ status: { $in: ["submitted", "under_review", "new"] } }),
       models.PurchaseRequest.countDocuments({ status: "qualified" }),
@@ -43,6 +45,14 @@ export default async function AdminPage() {
     queue.push(
       { label: "Buyer requests waiting for your reply", detail: "Open each one, reply or decide.", href: "/admin/buyer-requests", count: waiting },
       { label: "Qualified requests ready to become transactions", detail: "Press Convert into a transaction.", href: "/admin/buyer-requests", count: ready },
+      {
+        label: "Orders to forward to a supplier",
+        detail: verifiedSuppliers
+          ? `${verifiedSuppliers} verified supplier${verifiedSuppliers === 1 ? "" : "s"} available. Open the order and forward it.`
+          : "No verified supplier yet. Verify one in Supplier Organizations.",
+        href: verifiedSuppliers ? "/workspace/transactions" : "/admin/suppliers",
+        count: toForward,
+      },
       { label: "Buyers waiting for approval", detail: "Approve or decline the company.", href: "/admin/buyers", count: buyersWaiting },
       { label: "Supplier offers waiting", detail: "Review and convert to a supplier order.", href: "/admin/supplier-offers", count: offersWaiting },
       { label: "Documents waiting for review", detail: "Approve or request changes inside the transaction.", href: "/workspace/transactions", count: docsToReview },

@@ -35,6 +35,11 @@ export interface IOrganization {
   domain?: string;
   /** Contact, signatory, consignee and bank details the organization enters in its portal; they fill generated documents. */
   documentDetails?: Record<string, string>;
+  /**
+   * Suppliers only: the products this supplier supplies. When an order arrives, the order desk lists the verified suppliers
+   * that supply the ordered product, so the order can be forwarded without searching (client, 2026-12-01).
+   */
+  suppliedProductIds?: Types.ObjectId[];
   status: OrganizationStatus;
   onboardingStatus: OrganizationOnboardingStatus;
   verificationNotes?: string;
@@ -97,6 +102,7 @@ const organizationSchema = new Schema<IOrganization>(
     mergeReviewFlag: { type: Boolean, default: false },
     duplicateReviewFlag: { type: Boolean, default: false },
     documentDetails: { type: Schema.Types.Mixed },
+    suppliedProductIds: [{ type: Schema.Types.ObjectId, ref: "Product" }],
     createdByUserId: { type: Schema.Types.ObjectId, ref: "User" },
     approvedByUserId: { type: Schema.Types.ObjectId, ref: "User" },
     approvedAt: { type: Date },

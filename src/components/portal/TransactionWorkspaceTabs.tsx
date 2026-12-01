@@ -14,6 +14,7 @@ import { TransactionDetailsCard } from "@/components/portal/TransactionDetailsCa
 import { TransactionStagesCard, type StageSummary } from "@/components/portal/TransactionStagesCard";
 import { BuyerInvoicesList } from "@/components/portal/BuyerInvoicesList";
 import { TransactionFeesPanel } from "@/components/portal/TransactionFeesPanel";
+import { SupplierForwardPanel } from "@/components/portal/SupplierForwardPanel";
 import { InspectionRequestPanel } from "@/components/portal/InspectionRequestPanel";
 
 type Tab = "overview" | "steps" | "workflow" | "documents" | "requested" | "inspection" | "shipments" | "invoices" | "fees" | "finance" | "banking";
@@ -165,6 +166,7 @@ export function TransactionWorkspaceTabs({
             steps={data.workflowSteps}
             currentStepKey={data.transaction.currentStepKey}
           />
+          {showStaffActions && workflowMode === "buyer" ? <SupplierForwardPanel transactionId={transactionId} /> : null}
           {showStaffActions && data.stages ? (
             <TransactionStagesCard stage1={data.stages.stage1} stage2={data.stages.stage2} linkBase="/workspace/transactions" />
           ) : null}
