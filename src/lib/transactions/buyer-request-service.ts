@@ -146,6 +146,15 @@ export async function submitBuyerRequest(input: {
       throw new Error("invalid_incoterm");
     }
   }
+  // A LOI states the intent: product, quantity, port and incoterm. Price and packaging are agreed later.
+  if (kind === "loi_form") {
+    if (!doc.quantity?.trim() || !doc.destinationPort?.trim() || !doc.incoterm) {
+      throw new Error("incomplete_request");
+    }
+    if (!["FOB", "CIF"].includes(doc.incoterm.toUpperCase())) {
+      throw new Error("invalid_incoterm");
+    }
+  }
   if (kind === "icpo_upload" || kind === "loi_upload") {
     if (!doc.attachments?.length) throw new Error("attachment_required");
   }

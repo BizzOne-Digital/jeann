@@ -38,7 +38,7 @@ export async function POST(
 
     const notices = await getPortalNotices();
     const reviewNotice =
-      doc.submissionKind === "loi_upload"
+      doc.submissionKind === "loi_upload" || doc.submissionKind === "loi_form"
         ? notices.loi_review_notice
         : doc.submissionKind === "icpo_form" || doc.submissionKind === "icpo_upload"
           ? notices.icpo_review_notice

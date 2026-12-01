@@ -16,6 +16,7 @@ import { ProductPicker, type PickerProduct } from "@/components/portal/ProductPi
 type PaymentTerm = { id: string; structure: string; iccCode: string; preferred?: boolean };
 
 type Mode =
+  | "loi_form"
   | "icpo_form"
   | "icpo_upload"
   | "loi_upload"
@@ -41,6 +42,7 @@ export type BuyerRequestInitial = {
   packaging?: string;
   paymentTermId?: string;
   notes?: string;
+  submissionKind?: string;
 };
 
 /** The wording of the warnings, edited in the admin (Warnings & Notices). Without it the built-in text is shown. */
@@ -56,7 +58,9 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
   const reviewNoticeIcpo = notices?.icpo_review_notice ?? BUYER_ICPO_REVIEW_NOTICE;
   const reviewNoticeLoi = notices?.loi_review_notice ?? BUYER_LOI_REVIEW_NOTICE;
   const specificationNote = notices?.icpo_specification_note ?? ICPO_SPECIFICATION_NOTE;
-  const [mode, setMode] = useState<Mode>("icpo_form");
+  // The LOI comes first: it is the document most buyers, agents and brokers start with. A reopened ICPO stays an ICPO.
+  const [mode, setMode] = useState<Mode>(initial?.submissionKind === "icpo_form" ? "icpo_form" : "loi_form");
+  const isLoiForm = mode === "loi_form";
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +122,7 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
     if (product.specification) setRequestedSpecification(product.specification);
     if (product.packaging.length && !packaging) setPackaging(product.packaging.join(", "));
     const payload = {
-      submissionKind: "icpo_form",
+      submissionKind: isLoiForm ? "loi_form" : "icpo_form",
       productName: product.name,
       productId: product.id,
       productCategoryId: product.categoryId,
@@ -188,14 +192,14 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
     e.preventDefault();
     setError(null);
     setMessage(null);
-    if (!icpoLegalAck) {
+    if (!isLoiForm && !icpoLegalAck) {
       setError("Please acknowledge the ICPO legal notice.");
       return;
     }
     setBusy(true);
     try {
       const formPayload = {
-        submissionKind: "icpo_form",
+        submissionKind: isLoiForm ? "loi_form" : "icpo_form",
         productName,
         productId: productId || undefined,
         specificationVersionId: specificationVersionId || undefined,
@@ -204,14 +208,15 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
         destinationPort,
         destinationCountry,
         incoterm,
-        pricePerMt: Number(pricePerMt),
+        pricePerMt: pricePerMt ? Number(pricePerMt) : undefined,
         requestedSpecification,
         packaging,
         paymentTermId,
         notes,
-        message: discussFirst
-          ? "Buyer asked to discuss order with trade desk before final ICPO."
-          : undefined,
+        message:
+          !isLoiForm && discussFirst
+            ? "Buyer asked to discuss order with trade desk before final ICPO."
+            : undefined,
       };
       let id = draftId;
       if (id) {
@@ -227,7 +232,7 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
       }
       const result = await submitRequest(id);
       setMessage(
-        `${reviewNoticeIcpo} Reference: ${result.reference ?? "—"}.`,
+        `${isLoiForm ? reviewNoticeLoi : reviewNoticeIcpo} Reference: ${result.reference ?? "—"}.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Submission failed.");
@@ -286,9 +291,10 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
         <div className="flex flex-wrap gap-2">
           {(
             [
+              ["loi_form", "Fill LOI form"],
+              ["loi_upload", "Upload LOI"],
               ["icpo_form", "Fill ICPO form"],
               ["icpo_upload", "Upload ICPO / PO"],
-              ["loi_upload", "Upload LOI"],
               ["required_docs", "CIS, RWA, FIS"],
               ["psa", "PSA"],
               ["invoice", "Proforma Invoice"],
@@ -318,14 +324,21 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
           <BuyerProcessPanel step="invoice" onNext={() => setMode("banking")} />
         ) : mode === "banking" ? (
           <BuyerProcessPanel step="banking" />
-        ) : mode === "icpo_form" ? (
+        ) : mode === "icpo_form" || mode === "loi_form" ? (
           <form
             onSubmit={onSubmitForm}
             className="space-y-4 rounded-lg border border-[var(--line)] bg-white p-5 sm:p-8"
           >
+            {isLoiForm ? (
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {reviewNoticeLoi}
+              </p>
+            ) : null}
             <p className="text-sm text-[var(--stone)]">
-              Complete all fields below. Quantities are in <strong>metric tons (MT)</strong>.
-              Incoterms: <strong>FOB</strong> or <strong>CIF</strong> only.
+              {isLoiForm
+                ? "A Letter of Intent states what you intend to buy. Price, specification and packaging are optional here and can be agreed later. "
+                : "Complete all fields below. "}
+              Quantities are in <strong>metric tons (MT)</strong>. Incoterms: <strong>FOB</strong> or <strong>CIF</strong> only.
             </p>
             <div className="label block">
               <label htmlFor="product-picker">Product name</label>
@@ -370,7 +383,7 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
                   step="0.01"
                   value={pricePerMt}
                   onChange={(e) => setPricePerMt(e.target.value)}
-                  required
+                  required={!isLoiForm}
                 />
               </label>
             </div>
@@ -427,7 +440,7 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
                 className="field mt-1 min-h-24 w-full"
                 value={requestedSpecification}
                 onChange={(e) => setRequestedSpecification(e.target.value)}
-                required
+                required={!isLoiForm}
               />
               <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-amber-800">
                 {specificationNote}
@@ -440,7 +453,7 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
                 value={packaging}
                 onChange={(e) => setPackaging(e.target.value)}
                 placeholder="e.g. Flexitank, FIBC, bulk vessel"
-                required
+                required={!isLoiForm}
               />
             </label>
             {paymentTerms.length > 0 ? (
@@ -467,25 +480,29 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
                 onChange={(e) => setNotes(e.target.value)}
               />
             </label>
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={discussFirst}
-                onChange={(e) => setDiscussFirst(e.target.checked)}
-              />
-              I prefer to discuss this order with the trade desk before treating my ICPO as final.
-            </label>
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={icpoLegalAck}
-                onChange={(e) => setIcpoLegalAck(e.target.checked)}
-                required
-              />
-              I understand the ICPO legal notice (see guidance panel).
-            </label>
+            {isLoiForm ? null : (
+              <>
+                <label className="flex gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={discussFirst}
+                    onChange={(e) => setDiscussFirst(e.target.checked)}
+                  />
+                  I prefer to discuss this order with the trade desk before treating my ICPO as final.
+                </label>
+                <label className="flex gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={icpoLegalAck}
+                    onChange={(e) => setIcpoLegalAck(e.target.checked)}
+                    required
+                  />
+                  I understand the ICPO legal notice (see guidance panel).
+                </label>
+              </>
+            )}
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? "Submitting…" : "Submit ICPO for review"}
+              {busy ? "Submitting…" : isLoiForm ? "Submit LOI for review" : "Submit ICPO for review"}
             </button>
           </form>
         ) : (

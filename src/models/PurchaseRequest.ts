@@ -19,6 +19,7 @@ export type PurchaseRequestStatus =
 export type PurchaseRequestSource = "public_form" | "buyer_portal" | "admin" | "employee";
 
 export type PurchaseRequestSubmissionKind =
+  | "loi_form"
   | "icpo_form"
   | "icpo_upload"
   | "loi_upload"
@@ -160,7 +161,7 @@ const purchaseRequestSchema = new Schema<IPurchaseRequest>(
     },
     submissionKind: {
       type: String,
-      enum: ["icpo_form", "icpo_upload", "loi_upload", "rfq_legacy"],
+      enum: ["loi_form", "icpo_form", "icpo_upload", "loi_upload", "rfq_legacy"],
     },
   },
   { timestamps: true },

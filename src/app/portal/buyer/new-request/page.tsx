@@ -37,6 +37,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           packaging: doc.packaging,
           paymentTermId: doc.paymentTermId,
           notes: doc.notes,
+          submissionKind: doc.submissionKind,
         };
       }
     }
@@ -45,7 +46,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   return (
     <PortalPage
       title={initial ? `Reply on ${initial.reference}` : "New transaction"}
-      description="Start a transaction by submitting an ICPO, or by uploading your PO, ICPO or LOI. After review, Finekarts opens the transaction and sends you the PSA and the LC wording to sign. Once both parties have signed, you receive a copy of the contract together with the Proforma Invoice. Everything for this transaction is kept in its own Documents tab."
+      description="Start a transaction by submitting a LOI or an ICPO, or by uploading your LOI, ICPO or PO. After review, Finekarts opens the transaction and sends you the PSA and the LC wording to sign. Once both parties have signed, you receive a copy of the contract together with the Proforma Invoice. Everything for this transaction is kept in its own Documents tab."
     >
       <BuyerPurchaseOrderWorkspace initial={initial} notices={notices} />
     </PortalPage>
