@@ -66,11 +66,11 @@ export function BuyerRequestReview({ requestId, status, lastMessage, convertedTr
         action === "more_info"
           ? "Your message is sent. The buyer sees it in the portal and can reply by editing the request and submitting it again."
           : action === "qualify"
-            ? "Qualified. You can now convert it into a transaction."
+            ? "Accepted. Now press Convert into a transaction to open the workflow."
             : action === "convert"
               ? "The transaction is open."
               : action === "decline"
-                ? "Declined. The buyer sees the reason."
+                ? "Rejected. The buyer sees the reason."
                 : "Marked as spam.",
       );
     } catch (e) {
@@ -128,7 +128,7 @@ export function BuyerRequestReview({ requestId, status, lastMessage, convertedTr
             ) : null}
             {canQualify ? (
               <button type="button" className="btn btn-primary text-sm" disabled={busy || current === "more_information_required"} onClick={() => act("qualify")}>
-                Qualify
+                Accept (qualify)
               </button>
             ) : null}
             {canConvert ? (
@@ -138,7 +138,7 @@ export function BuyerRequestReview({ requestId, status, lastMessage, convertedTr
             ) : null}
             {submitted || canConvert ? (
               <button type="button" className="btn text-sm" disabled={busy} onClick={() => act("decline")}>
-                Decline
+                Reject (decline)
               </button>
             ) : null}
             {submitted ? (

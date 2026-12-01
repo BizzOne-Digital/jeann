@@ -48,6 +48,7 @@ export default async function AdminBuyerRequestsPage() {
           <th>Company</th>
           <th>Status</th>
           <th>Date</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -62,6 +63,11 @@ export default async function AdminBuyerRequestsPage() {
             <td>{r.company}</td>
             <td>{STATUS_LABEL[r.status] ?? r.status.replace(/_/g, " ")}</td>
             <td>{r.date}</td>
+            <td className="py-2 text-right">
+              <Link className="btn btn-primary text-xs" href={`/admin/buyer-requests/${r.id}`}>
+                {OPEN.includes(r.status) ? "Open and decide" : "View"}
+              </Link>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -69,7 +75,7 @@ export default async function AdminBuyerRequestsPage() {
   );
 
   return (
-    <PortalPage title="Buyer Requests" description="What buyers submit arrives here. Open a request, reply to the buyer, and convert it into a transaction when it is ready.">
+    <PortalPage title="Buyer Requests" description="What buyers submit arrives here. Press Open and decide on a request: there you can reply to the buyer, qualify it, decline it, or convert it into a transaction.">
       <div className="space-y-6">
         <section className="rounded-lg border border-[var(--line)] bg-white p-5">
           <h2 className="font-semibold text-[var(--navy)]">Open ({open.length})</h2>
