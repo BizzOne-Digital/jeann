@@ -18,6 +18,8 @@ const ROLES = {
   broker: ["broker_org_admin", "broker_member"],
 };
 
+import { AgentDealReplyForm } from "@/components/portal/AgentDealReplyForm";
+
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
   let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string }> = [];
@@ -88,6 +90,7 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
                       <td className="px-4 py-3">
                         {STATUS_LABEL[d.status] ?? d.status}
                         {d.note ? <span className="mt-1 block whitespace-pre-line text-xs text-[var(--stone)]">Finekarts: {d.note}</span> : null}
+                        {d.status === "more_information_required" ? <AgentDealReplyForm kind={kind} dealId={d.id} /> : null}
                       </td>
                       <td className="px-4 py-3">{d.date}</td>
                     </tr>

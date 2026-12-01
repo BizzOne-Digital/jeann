@@ -5,6 +5,7 @@ import { hashIp } from "@/lib/db/ids";
 import { money, mulMoney } from "@/lib/finance/money";
 import { notifyAdmins } from "@/lib/notifications/service";
 import { getEnv } from "@/lib/config/env";
+import { notifyIntermediaryDecision } from "@/lib/email/intermediary-notifications";
 import { dealStatusForAction } from "@/lib/transactions/intermediary-intake";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
@@ -231,11 +232,26 @@ export async function reviewBuyerRequest(input: {
   if (doc.agentDealId) {
     const status = dealStatusForAction(input.action);
     if (status) {
-      const { AgentDeal } = await import("@/models");
-      await AgentDeal.updateOne(
-        { _id: doc.agentDealId },
-        { $set: { status, ...(input.comment || input.reason ? { staffNotes: input.comment || input.reason } : {}) } },
-      );
+      const { AgentDeal, User } = await import("@/models");
+      const note = input.comment || input.reason || undefined;
+      await AgentDeal.updateOne({ _id: doc.agentDealId }, { $set: { status, ...(note ? { staffNotes: note } : {}) } });
+      // A failed email must never undo the decision.
+      try {
+        const deal = await AgentDeal.findById(doc.agentDealId).lean();
+        const user = deal ? await User.findById(deal.submittedByUserId).select("email name").lean() : null;
+        if (deal && user?.email) {
+          await notifyIntermediaryDecision({
+            email: user.email,
+            name: user.name,
+            kind: deal.channel,
+            reference: deal.reference,
+            status,
+            note,
+          });
+        }
+      } catch (err) {
+        console.error("Could not email the agent or broker about", doc.reference, err);
+      }
     }
   }
   return doc;

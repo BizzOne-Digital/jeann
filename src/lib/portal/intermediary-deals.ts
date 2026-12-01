@@ -79,6 +79,62 @@ export async function listIntermediaryDeals(kind: IntermediaryKind) {
   }
 }
 
+/**
+ * The agent or broker answers Finekarts' question on a submission. The answer goes back to the same request in the order desk,
+ * which waits for the desk again.
+ */
+export async function replyToIntermediaryDeal(request: NextRequest, kind: IntermediaryKind, dealId: string) {
+  try {
+    const auth = await requireApiAuth({ permissions: `${kind}:access` });
+    if ("error" in auth) return auth.error;
+    const orgId = organizationIdFor(kind, auth.ctx);
+    if (!orgId) return NextResponse.json({ error: `No ${kind} organization.` }, { status: 403 });
+    if (!/^[a-f0-9]{24}$/i.test(dealId)) return NextResponse.json({ error: "Submission not found." }, { status: 404 });
+
+    const body = z.object({ message: z.string().trim().min(2).max(4000) }).safeParse(await request.json().catch(() => ({})));
+    if (!body.success) return NextResponse.json({ error: "Write your reply first." }, { status: 422 });
+
+    await tryConnectMongo();
+    const { AgentDeal, PurchaseRequest } = await import("@/models");
+    const deal = await AgentDeal.findOne({ _id: dealId, agentOrganizationId: orgId, channel: kind });
+    if (!deal) return NextResponse.json({ error: "Submission not found." }, { status: 404 });
+    if (deal.status !== "more_information_required") {
+      return NextResponse.json({ error: "Finekarts has not asked for more information on this submission." }, { status: 409 });
+    }
+
+    deal.status = "submitted";
+    await deal.save();
+
+    const pr = await PurchaseRequest.findOne({ agentDealId: deal._id });
+    if (pr) {
+      const stamp = new Date().toISOString().slice(0, 10);
+      pr.message = [pr.message, `Reply from the ${kind} (${stamp}):\n${body.data.message}`].filter(Boolean).join("\n\n");
+      pr.status = "submitted";
+      pr.lockedAt = new Date();
+      await pr.save();
+    }
+
+    const meta = auditRequestMeta(request);
+    await writeAuditEvent({
+      action: `${kind}_deal.replied`,
+      targetType: "agent_deal",
+      targetId: deal._id,
+      actorUserId: auth.ctx.userId,
+      organizationId: orgId,
+      ...meta,
+    });
+    await notifyAdmins({
+      type: `${kind}_deal_replied`,
+      title: `${kind === "agent" ? "Agent" : "Broker"} replied on ${deal.reference}`,
+      body: body.data.message.slice(0, 300),
+      href: pr ? `/admin/buyer-requests/${pr._id}` : `/admin/${kind}-deals`,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
 export async function submitIntermediaryDeal(request: NextRequest, kind: IntermediaryKind) {
   try {
     const auth = await requireApiAuth({ permissions: `${kind}:access` });
