@@ -39,7 +39,8 @@ export function AgentDealForm({ kind = "agent" }: { kind?: "agent" | "broker" })
       <p className="text-sm text-[var(--stone)] md:col-span-2">
         {kind === "broker"
           ? "Introduce a buyer and a supplier by submitting the buyer's LOI or ICPO. A broker is neutral and is not a party to the contract. The buyer signs, not the broker."
-          : "Submit your principal's LOI or ICPO. You act for one principal, the end buyer, and pass documents between Finekarts and that buyer. The buyer signs, not the agent."}
+          : "Submit your principal's LOI or ICPO. You act for one principal, the end buyer, and pass documents between Finekarts and that buyer. The buyer signs, not the agent."}{" "}
+        The LOI is optional: once the SCO has been reviewed, you can go straight to the ICPO.
       </p>
       <label className="label">
         <span>Buyer company</span>

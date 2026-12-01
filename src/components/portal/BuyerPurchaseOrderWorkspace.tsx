@@ -288,6 +288,9 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
             <p className="mt-2 text-xs">Change what is needed below and submit it again. Finekarts receives it and replies.</p>
           </div>
         ) : null}
+        <p className="text-sm text-[var(--stone)]">
+          The LOI is optional. Once you have reviewed the SCO, you can go straight to the ICPO.
+        </p>
         <div className="flex flex-wrap gap-2">
           {(
             [
