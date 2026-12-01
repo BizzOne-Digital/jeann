@@ -7,6 +7,7 @@ import { auditRequestMeta } from "@/lib/api/request-meta";
 import { notifyAdmins } from "@/lib/notifications/service";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { createIntermediaryDocument } from "@/lib/portal/intermediary-document";
+import { openRequestFromIntermediaryDeal } from "@/lib/transactions/intermediary-intake";
 
 /**
  * Agents and brokers are two separate portals with different responsibilities:
@@ -168,11 +169,28 @@ export async function submitIntermediaryDeal(request: NextRequest, kind: Interme
       ...meta,
       metadata: { reference, documentType: data.documentType, source: mode },
     });
+    // The submission opens as a request in the Order Desk inbox, next to the buyers' own requests.
+    let requestId: string | undefined;
+    let buyerAccountCreated = false;
+    try {
+      const opened = await openRequestFromIntermediaryDeal({
+        _id: doc._id,
+        reference,
+        channel: kind,
+        submittedByUserId: auth.ctx.userId,
+        ...data,
+        buyerEmail: data.buyerEmail || undefined,
+      });
+      requestId = String(opened.request._id);
+      buyerAccountCreated = opened.buyerAccountCreated;
+    } catch (err) {
+      console.error("Could not open the order desk request for", reference, err);
+    }
     await notifyAdmins({
       type: `${kind}_deal_submitted`,
       title: `New ${kind} submission`,
-      body: `${reference}: a ${kind} submitted a ${data.documentType.toUpperCase()} for ${data.buyerCompanyName}.`,
-      href: `/admin/${kind}-deals`,
+      body: `${reference}: a ${kind} submitted a ${data.documentType.toUpperCase()} for ${data.buyerCompanyName}.${buyerAccountCreated ? " The buyer was added as a new account waiting for verification." : ""}`,
+      href: requestId ? `/admin/buyer-requests/${requestId}` : `/admin/${kind}-deals`,
     });
 
     return NextResponse.json({ ok: true, id: String(doc._id), reference });

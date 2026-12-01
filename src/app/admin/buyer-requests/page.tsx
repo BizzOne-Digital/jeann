@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<string, string> = {
 export default async function AdminBuyerRequestsPage() {
   await requirePortalAccess("admin");
   const ready = await tryConnectMongo();
-  let rows: Array<{ id: string; reference: string; product: string; company: string; status: string; date: string }> = [];
+  let rows: Array<{ id: string; reference: string; product: string; company: string; status: string; date: string; from: string }> = [];
   if (ready) {
     const { PurchaseRequest } = await import("@/models");
     const docs = await PurchaseRequest.find({ status: { $ne: "draft" } }).sort({ createdAt: -1 }).limit(100).lean();
@@ -32,6 +32,7 @@ export default async function AdminBuyerRequestsPage() {
       reference: d.reference,
       product: d.productName,
       company: d.contactCompany ?? "—",
+      from: d.channel === "agent" ? "Agent" : d.channel === "broker" ? "Broker" : "Buyer",
       status: d.status,
       date: d.createdAt ? new Date(d.createdAt).toLocaleDateString() : "",
     }));
@@ -46,6 +47,7 @@ export default async function AdminBuyerRequestsPage() {
           <th className="py-2">Reference</th>
           <th>Product</th>
           <th>Company</th>
+          <th>From</th>
           <th>Status</th>
           <th>Date</th>
           <th></th>
@@ -61,6 +63,7 @@ export default async function AdminBuyerRequestsPage() {
             </td>
             <td>{r.product}</td>
             <td>{r.company}</td>
+            <td>{r.from}</td>
             <td>{STATUS_LABEL[r.status] ?? r.status.replace(/_/g, " ")}</td>
             <td>{r.date}</td>
             <td className="py-2 text-right">
@@ -75,7 +78,7 @@ export default async function AdminBuyerRequestsPage() {
   );
 
   return (
-    <PortalPage title="Buyer Requests" description="What buyers submit arrives here. Press Open and decide on a request: there you can reply to the buyer, qualify it, decline it, or convert it into a transaction.">
+    <PortalPage title="Order intake" description="What buyers, agents and brokers submit arrives here, whichever portal it comes from. Press Open and decide on a request: there you can reply to the buyer, qualify it, decline it, or convert it into a transaction.">
       <div className="space-y-6">
         <section className="rounded-lg border border-[var(--line)] bg-white p-5">
           <h2 className="font-semibold text-[var(--navy)]">Open ({open.length})</h2>

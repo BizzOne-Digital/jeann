@@ -5,6 +5,7 @@ import { hashIp } from "@/lib/db/ids";
 import { money, mulMoney } from "@/lib/finance/money";
 import { notifyAdmins } from "@/lib/notifications/service";
 import { getEnv } from "@/lib/config/env";
+import { dealStatusForAction } from "@/lib/transactions/intermediary-intake";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import type { PurchaseRequestStatus } from "@/models/PurchaseRequest";
@@ -225,6 +226,18 @@ export async function reviewBuyerRequest(input: {
   }
 
   await doc.save();
+
+  // A request that an agent or broker brought: they see the decision on their own submission.
+  if (doc.agentDealId) {
+    const status = dealStatusForAction(input.action);
+    if (status) {
+      const { AgentDeal } = await import("@/models");
+      await AgentDeal.updateOne(
+        { _id: doc.agentDealId },
+        { $set: { status, ...(input.comment || input.reason ? { staffNotes: input.comment || input.reason } : {}) } },
+      );
+    }
+  }
   return doc;
 }
 

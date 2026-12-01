@@ -16,7 +16,7 @@ export type PurchaseRequestStatus =
   | "closed"
   | "cancelled";
 
-export type PurchaseRequestSource = "public_form" | "buyer_portal" | "admin" | "employee";
+export type PurchaseRequestSource = "public_form" | "buyer_portal" | "agent_portal" | "broker_portal" | "admin" | "employee";
 
 export type PurchaseRequestSubmissionKind =
   | "loi_form"
@@ -79,6 +79,10 @@ export interface IPurchaseRequest {
   ipHash?: string;
   source?: PurchaseRequestSource;
   submissionKind?: PurchaseRequestSubmissionKind;
+  /** Which portal the request came from. Whatever the portal, the order ends in the supplier portal. */
+  channel?: "buyer" | "agent" | "broker";
+  /** The agent or broker submission this request was opened from. */
+  agentDealId?: Types.ObjectId;
 }
 
 export type PurchaseRequestLean = LeanDoc<IPurchaseRequest>;
@@ -156,9 +160,11 @@ const purchaseRequestSchema = new Schema<IPurchaseRequest>(
     ipHash: { type: String },
     source: {
       type: String,
-      enum: ["public_form", "buyer_portal", "admin", "employee"],
+      enum: ["public_form", "buyer_portal", "agent_portal", "broker_portal", "admin", "employee"],
       default: "public_form",
     },
+    channel: { type: String, enum: ["buyer", "agent", "broker"] },
+    agentDealId: { type: Schema.Types.ObjectId, ref: "AgentDeal" },
     submissionKind: {
       type: String,
       enum: ["loi_form", "icpo_form", "icpo_upload", "loi_upload", "rfq_legacy"],

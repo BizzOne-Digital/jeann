@@ -54,7 +54,16 @@ export default async function AdminBuyerRequestPage({ params }: { params: Promis
             <Row label="Message" value={r.message} />
             <Row label="Attachments" value={r.attachments?.length ? `${r.attachments.length} file(s)` : undefined} />
             <Row label="Submitted as" value={(r.submissionKind ?? "").replace(/_/g, " ")} />
+            <Row label="Came from" value={r.channel === "agent" ? "Agent portal" : r.channel === "broker" ? "Broker portal" : "Buyer portal"} />
           </dl>
+          {r.agentDealId ? (
+            <p className="mt-3 text-sm">
+              <a className="underline" href={`/api/admin/agent-deals/${String(r.agentDealId)}/file`}>
+                Open the LOI or ICPO file the {r.channel} posted
+              </a>
+              {". The buyer account was added as waiting for verification, so check it under Organizations before you convert."}
+            </p>
+          ) : null}
         </section>
         <BuyerRequestReview
           requestId={id}

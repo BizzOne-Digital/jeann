@@ -20,7 +20,7 @@ const ROLES = {
 
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
-  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string }> = [];
+  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string }> = [];
 
   if (isMongoConfigured()) {
     await tryConnectMongo();
@@ -44,6 +44,7 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
         product: d.productName,
         type: String(d.documentType).toUpperCase(),
         status: d.status,
+        note: d.staffNotes ?? "",
         date: new Date(d.createdAt).toLocaleDateString("en-CA"),
       }));
     }
@@ -84,7 +85,10 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
                       {kind === "broker" ? <td className="px-4 py-3">{d.supplier}</td> : null}
                       <td className="px-4 py-3">{d.product}</td>
                       <td className="px-4 py-3">{d.type}</td>
-                      <td className="px-4 py-3">{STATUS_LABEL[d.status] ?? d.status}</td>
+                      <td className="px-4 py-3">
+                        {STATUS_LABEL[d.status] ?? d.status}
+                        {d.note ? <span className="mt-1 block whitespace-pre-line text-xs text-[var(--stone)]">Finekarts: {d.note}</span> : null}
+                      </td>
                       <td className="px-4 py-3">{d.date}</td>
                     </tr>
                   ))}
