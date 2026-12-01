@@ -4,12 +4,12 @@ import {
   BUYER_TRADE_DOCUMENT_FLOW,
 } from "@/lib/content/buyer-portal-guidance";
 
-export function BuyerTradeContractFlow({ compact }: { compact?: boolean }) {
+export function BuyerTradeContractFlow({ compact, psaDefinition }: { compact?: boolean; psaDefinition?: string }) {
   return (
     <section className="rounded-lg border border-[var(--line)] bg-white p-4 text-sm text-[var(--stone)]">
       <h3 className="font-semibold text-[var(--navy)]">Trade documents (order of steps)</h3>
       {!compact ? (
-        <p className="mt-2 leading-relaxed">{BUYER_PSA_DEFINITION}</p>
+        <p className="mt-2 leading-relaxed">{psaDefinition ?? BUYER_PSA_DEFINITION}</p>
       ) : null}
       <ol className="mt-3 space-y-3">
         {BUYER_TRADE_DOCUMENT_FLOW.map((item) => (

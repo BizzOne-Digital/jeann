@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BuyerTradeContractFlow } from "@/components/portal/BuyerTradeContractFlow";
 import { PortalPage } from "@/components/portal/PortalPage";
+import { getPortalNotices } from "@/lib/content/portal-notices-server";
 
 const LINKS = [
   { href: "/faq", label: "FAQ — trade process and Incoterms" },
@@ -10,14 +11,15 @@ const LINKS = [
   { href: "/portal/buyer/onboarding", label: "Onboarding checklist" },
 ];
 
-export default function BuyerHelpPage() {
+export default async function BuyerHelpPage() {
+  const notices = await getPortalNotices();
   return (
     <PortalPage
       title="Help"
       description="Quick links for buyers using the Finekarts portal."
     >
       <div className="mb-8 max-w-2xl">
-        <BuyerTradeContractFlow />
+        <BuyerTradeContractFlow psaDefinition={notices.psa_definition} />
       </div>
       <ul className="max-w-xl space-y-3">
         {LINKS.map((link) => (

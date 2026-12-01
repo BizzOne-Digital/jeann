@@ -5,10 +5,10 @@ import {
 } from "@/lib/content/buyer-portal-guidance";
 import { BuyerTradeContractFlow } from "@/components/portal/BuyerTradeContractFlow";
 
-export function BuyerIcpoGuidancePanel() {
+export function BuyerIcpoGuidancePanel({ legalWarning, psaDefinition }: { legalWarning?: string; psaDefinition?: string } = {}) {
   return (
     <aside className="space-y-4 text-sm text-[var(--stone)]">
-      <BuyerTradeContractFlow />
+      <BuyerTradeContractFlow psaDefinition={psaDefinition} />
       <section className="rounded-lg border border-[var(--line)] bg-[var(--cream)] p-4">
         <h3 className="font-semibold text-[var(--navy)]">What must be on your ICPO</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -27,7 +27,7 @@ export function BuyerIcpoGuidancePanel() {
       </section>
       <section className="rounded-lg border border-[var(--line)] bg-white p-4">
         <h3 className="font-semibold text-[var(--navy)]">Legal notice</h3>
-        <p className="mt-2 leading-relaxed">{BUYER_ICPO_LEGAL_WARNING}</p>
+        <p className="mt-2 leading-relaxed">{legalWarning ?? BUYER_ICPO_LEGAL_WARNING}</p>
       </section>
     </aside>
   );

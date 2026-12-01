@@ -2,6 +2,7 @@ import { requirePortalAccess } from "@/lib/auth/portal-access";
 import { getBuyerOrganizationId } from "@/lib/auth/buyer-org";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import { PortalPage } from "@/components/portal/PortalPage";
+import { getPortalNotices } from "@/lib/content/portal-notices-server";
 import { BuyerPurchaseOrderWorkspace, type BuyerRequestInitial } from "@/components/portal/BuyerPurchaseOrderWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const session = await requirePortalAccess("buyer");
   const { edit } = await searchParams;
+  const notices = await getPortalNotices();
 
   // Finekarts asked for more information: the buyer reopens that same request, changes it and submits it again.
   let initial: BuyerRequestInitial | undefined;
@@ -45,7 +47,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
       title={initial ? `Reply on ${initial.reference}` : "New transaction"}
       description="Start a transaction by submitting an ICPO, or by uploading your PO, ICPO or LOI. After review, Finekarts opens the transaction and sends you the PSA and the LC wording to sign. Once both parties have signed, you receive a copy of the contract together with the Proforma Invoice. Everything for this transaction is kept in its own Documents tab."
     >
-      <BuyerPurchaseOrderWorkspace initial={initial} />
+      <BuyerPurchaseOrderWorkspace initial={initial} notices={notices} />
     </PortalPage>
   );
 }

@@ -42,6 +42,7 @@ const GROUPS: PortalLinkGroup[] = [
       { label: "Payment Terms", href: "/admin/payment-terms" },
       { label: "Validation Rules", href: "/admin/validation-rules" },
       { label: "Terms & Policies", href: "/admin/terms" },
+      { label: "Warnings & Notices", href: "/admin/portal-notices" },
     ],
   },
   {

@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { defaultTemplates } from "@/lib/contracts/default-templates";
 import { findPublishedTemplate } from "@/lib/contracts/template-service";
 import { placeholderValues, renderTemplateLines, wrapLine, type TemplateBlock } from "@/lib/contracts/template-merge";
-import { ICPO_SPECIFICATION_NOTE } from "@/lib/content/buyer-portal-guidance";
+import { getPortalNotices } from "@/lib/content/portal-notices-server";
 
 export type IntermediaryDocType = "loi" | "icpo";
 
@@ -39,8 +39,11 @@ export async function createIntermediaryDocument(input: {
     { transactionNumber: input.reference },
   );
   const lines = renderTemplateLines(blocks, values);
-  if (input.documentType === "icpo" && !lines.some((l) => l.includes("Indicative commercial specifications only"))) {
-    lines.push("", ...wrapLine(ICPO_SPECIFICATION_NOTE));
+  if (input.documentType === "icpo") {
+    const specificationNote = (await getPortalNotices()).icpo_specification_note;
+    if (!lines.some((l) => l.includes("Indicative commercial specifications only") || l.includes(specificationNote.slice(0, 40)))) {
+      lines.push("", ...wrapLine(specificationNote));
+    }
   }
   lines.push("", "To be reviewed and signed by the end buyer. The agent or broker who prepared this document does not sign it.");
 

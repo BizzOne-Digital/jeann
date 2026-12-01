@@ -43,7 +43,19 @@ export type BuyerRequestInitial = {
   notes?: string;
 };
 
-export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerRequestInitial } = {}) {
+/** The wording of the warnings, edited in the admin (Warnings & Notices). Without it the built-in text is shown. */
+export type BuyerPortalNotices = {
+  icpo_legal_warning?: string;
+  icpo_specification_note?: string;
+  icpo_review_notice?: string;
+  loi_review_notice?: string;
+  psa_definition?: string;
+};
+
+export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: BuyerRequestInitial; notices?: BuyerPortalNotices } = {}) {
+  const reviewNoticeIcpo = notices?.icpo_review_notice ?? BUYER_ICPO_REVIEW_NOTICE;
+  const reviewNoticeLoi = notices?.loi_review_notice ?? BUYER_LOI_REVIEW_NOTICE;
+  const specificationNote = notices?.icpo_specification_note ?? ICPO_SPECIFICATION_NOTE;
   const [mode, setMode] = useState<Mode>("icpo_form");
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -215,7 +227,7 @@ export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerReques
       }
       const result = await submitRequest(id);
       setMessage(
-        `${BUYER_ICPO_REVIEW_NOTICE} Reference: ${result.reference ?? "—"}.`,
+        `${reviewNoticeIcpo} Reference: ${result.reference ?? "—"}.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Submission failed.");
@@ -245,7 +257,7 @@ export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerReques
       });
       await uploadAttachment(id, uploadFile);
       const result = await submitRequest(id);
-      const notice = mode === "loi_upload" ? BUYER_LOI_REVIEW_NOTICE : BUYER_ICPO_REVIEW_NOTICE;
+      const notice = mode === "loi_upload" ? reviewNoticeLoi : reviewNoticeIcpo;
       setMessage(`${notice} Reference: ${result.reference ?? "—"}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Submission failed.");
@@ -418,7 +430,7 @@ export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerReques
                 required
               />
               <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-amber-800">
-                {ICPO_SPECIFICATION_NOTE}
+                {specificationNote}
               </span>
             </label>
             <label className="label block">
@@ -483,7 +495,7 @@ export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerReques
           >
             {mode === "loi_upload" ? (
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                {BUYER_LOI_REVIEW_NOTICE}
+                {reviewNoticeLoi}
               </p>
             ) : (
               <p className="text-sm text-[var(--stone)]">
@@ -538,7 +550,7 @@ export function BuyerPurchaseOrderWorkspace({ initial }: { initial?: BuyerReques
 
       {isProcessTab ? null : (
         <div className="space-y-4">
-          <BuyerIcpoGuidancePanel />
+          <BuyerIcpoGuidancePanel legalWarning={notices?.icpo_legal_warning} psaDefinition={notices?.psa_definition} />
           <BuyerPortalAssistant />
         </div>
       )}

@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import { assertBuyerTransactionAccess } from "@/lib/transactions/buyer-access";
 import { submitBuyerRequest } from "@/lib/transactions/buyer-request-service";
-import {
-  BUYER_ICPO_REVIEW_NOTICE,
-  BUYER_LOI_REVIEW_NOTICE,
-} from "@/lib/content/buyer-portal-guidance";
+import { getPortalNotices } from "@/lib/content/portal-notices-server";
 import { auditRequestMeta } from "@/lib/api/request-meta";
 import { writeAuditEvent } from "@/lib/audit/log";
 
@@ -39,11 +36,12 @@ export async function POST(
       ...meta,
     });
 
+    const notices = await getPortalNotices();
     const reviewNotice =
       doc.submissionKind === "loi_upload"
-        ? BUYER_LOI_REVIEW_NOTICE
+        ? notices.loi_review_notice
         : doc.submissionKind === "icpo_form" || doc.submissionKind === "icpo_upload"
-          ? BUYER_ICPO_REVIEW_NOTICE
+          ? notices.icpo_review_notice
           : undefined;
 
     return NextResponse.json({

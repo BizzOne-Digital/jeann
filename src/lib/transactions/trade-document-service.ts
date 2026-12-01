@@ -9,7 +9,7 @@ import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import type { TradeDocumentType, TradeDocumentStatus } from "@/models/Document";
 import { defaultStepForDocument, stepNumberFor, documentFilename } from "@/lib/transactions/document-steps";
 import { advanceForDocumentEvent, loadStepDefs } from "@/lib/transactions/step-service";
-import { ICPO_SPECIFICATION_NOTE } from "@/lib/content/buyer-portal-guidance";
+import { getPortalNotices } from "@/lib/content/portal-notices-server";
 import type { DocumentVersionStatus } from "@/models/DocumentVersion";
 import { findPublishedTemplate } from "@/lib/contracts/template-service";
 import { placeholderValues, renderTemplateLines, renderTemplateRich, wrapLine } from "@/lib/contracts/template-merge";
@@ -600,12 +600,14 @@ async function buildPdf(input: {
     draw(`${key}: ${String(value)}`);
   }
 
-  if (
-    input.documentType === "icpo" &&
-    !(templateLines ?? []).some((line) => line.includes("Indicative commercial specifications only"))
-  ) {
-    y -= 6;
-    for (const part of wrapLine(ICPO_SPECIFICATION_NOTE)) draw(part, 9, true);
+  if (input.documentType === "icpo") {
+    // The note is edited in the admin (Warnings & Notices); it prints once, unless the wording already contains it.
+    const specificationNote = (await getPortalNotices()).icpo_specification_note;
+    const marker = specificationNote.slice(0, 40);
+    if (!(templateLines ?? []).some((line) => line.includes("Indicative commercial specifications only") || line.includes(marker))) {
+      y -= 6;
+      for (const part of wrapLine(specificationNote)) draw(part, 9, true);
+    }
   }
 
   // Every PSA states the LC deadline, the amendment rule and how it is executed, so they are part of
