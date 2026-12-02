@@ -3,6 +3,7 @@ import { serializeCategory, serializeProduct } from "@/lib/admin/product-seriali
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import { PortalPage } from "@/components/portal/PortalPage";
 import { AdminProductsManager } from "@/components/admin/AdminProductsManager";
+import { StandardOilsLoader } from "@/components/admin/StandardOilsLoader";
 
 export const dynamic = "force-dynamic";
 
@@ -53,11 +54,14 @@ export default async function AdminProductsPage() {
             No categories found. Run <code>npm run seed</code> to create the default catalogue.
           </p>
         ) : (
+          <>
+          <StandardOilsLoader />
           <AdminProductsManager
             initialProducts={initialProducts}
             initialCategories={initialCategories}
             packagingTypes={packagingTypes}
           />
+          </>
         )}
       </div>
     </PortalPage>

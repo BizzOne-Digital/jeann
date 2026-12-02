@@ -132,6 +132,7 @@ const productSchema = new Schema<IProduct>(
     claims: { type: claimsSchema, default: () => ({}) },
     seo: seoSchema,
     displayOrder: { type: Number, default: 0 },
+    code: { type: String, trim: true, uppercase: true },
     hsCode: { type: String, trim: true },
     requiresAdminVerification: { type: Boolean, default: true },
     deletedAt: { type: Date },
