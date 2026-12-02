@@ -33,7 +33,7 @@ export function StandardOilsLoader() {
     <section className="rounded-lg border border-[var(--line)] bg-white p-4">
       <h2 className="font-semibold text-[var(--navy)]">Standard edible oils</h2>
       <p className="mt-1 text-sm text-[var(--stone)]">
-        Adds crude and refined palm, soybean, sunflower, canola, coconut, corn, palm kernel and cottonseed oil, each with its code
+        Adds crude and refined palm, soybean, sunflower, canola, rapeseed, coconut, corn, palm kernel and cottonseed oil, each with its code
         (for example CPO, RPO) and HS heading. They are added as drafts. Products you already have are not changed, only an empty code
         or HS code is filled in.
       </p>

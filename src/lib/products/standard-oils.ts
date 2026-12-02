@@ -9,6 +9,8 @@ export const OIL_FAMILIES: OilFamily[] = [
   { oil: "Soybean", slugBase: "soybean", crude: "CSBO", refined: "RSBO", hsCrude: "1507.10", hsRefined: "1507.90" },
   { oil: "Sunflower", slugBase: "sunflower", crude: "CSFO", refined: "RSFO", hsCrude: "1512.11", hsRefined: "1512.19" },
   { oil: "Canola", slugBase: "canola", crude: "CCNO", refined: "RCNO", hsCrude: "1514.11", hsRefined: "1514.19" },
+  // Rapeseed has its own codes (client, 2026-12-03: "watch out RRSO, Refined Rapeseed Oil"). Headings as in the client's table.
+  { oil: "Rapeseed", slugBase: "rapeseed", crude: "CRSO", refined: "RRSO", hsCrude: "1514.11", hsRefined: "1514.19" },
   { oil: "Coconut", slugBase: "coconut", crude: "CCO", refined: "RCO", hsCrude: "1513.11", hsRefined: "1513.19" },
   { oil: "Corn (Maize)", slugBase: "corn", crude: "CMO", refined: "RMO", hsCrude: "1515.21", hsRefined: "1515.29" },
   { oil: "Palm Kernel", slugBase: "palm-kernel", crude: "CPKO", refined: "RPKO", hsCrude: "1513.21", hsRefined: "1513.29" },
