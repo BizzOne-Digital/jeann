@@ -14,10 +14,11 @@ import { TransactionDetailsCard } from "@/components/portal/TransactionDetailsCa
 import { TransactionStagesCard, type StageSummary } from "@/components/portal/TransactionStagesCard";
 import { BuyerInvoicesList } from "@/components/portal/BuyerInvoicesList";
 import { TransactionFeesPanel } from "@/components/portal/TransactionFeesPanel";
+import { TransactionCostSchedulePanel } from "@/components/portal/TransactionCostSchedulePanel";
 import { SupplierForwardPanel } from "@/components/portal/SupplierForwardPanel";
 import { InspectionRequestPanel } from "@/components/portal/InspectionRequestPanel";
 
-type Tab = "overview" | "steps" | "workflow" | "documents" | "requested" | "inspection" | "shipments" | "invoices" | "fees" | "finance" | "banking";
+type Tab = "overview" | "steps" | "workflow" | "documents" | "requested" | "inspection" | "shipments" | "invoices" | "costs" | "fees" | "finance" | "banking";
 
 type TxDetail = {
   transaction: {
@@ -130,7 +131,7 @@ export function TransactionWorkspaceTabs({
     { id: "shipments", label: "Shipment tracking" },
     ...(workflowMode === "buyer" && !showStaffActions ? [{ id: "invoices" as Tab, label: "Invoices" }] : []),
     // LC, banking and amendment fees, the MT101 deposit and the supplier payment: staff only.
-    ...(showStaffActions ? [{ id: "fees" as Tab, label: "Fees and payments" }] : []),
+    ...(showStaffActions ? [{ id: "costs" as Tab, label: "Cost schedule" }, { id: "fees" as Tab, label: "Fees and payments" }] : []),
     ...(showFinance ? [{ id: "finance" as Tab, label: "Finance" }] : []),
     { id: "banking", label: "Banking" },
   ];
@@ -277,6 +278,7 @@ export function TransactionWorkspaceTabs({
         <InspectionRequestPanel transactionId={transactionId} isStaff={showStaffActions} />
       ) : null}
 
+      {tab === "costs" && showStaffActions ? <TransactionCostSchedulePanel transactionId={transactionId} /> : null}
       {tab === "fees" && showStaffActions ? (
         <TransactionFeesPanel transactionId={transactionId} isSupplierOrder={workflowMode === "supplier"} />
       ) : null}

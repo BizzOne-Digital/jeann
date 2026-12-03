@@ -55,6 +55,7 @@ export * from "./TransportUnit";
 export * from "./DocumentRequirementTemplate";
 export * from "./RequestedDocument";
 export * from "./TransactionFee";
+export * from "./TransactionCostSchedule";
 export * from "./InspectionRequest";
 export * from "./PortalNotice";
 export * from "./SignatureRecord";
