@@ -19,7 +19,12 @@ export const COST_CATEGORIES = [
 ] as const;
 export type CostCategory = (typeof COST_CATEGORIES)[number];
 
-export type LogisticsController = "supplier" | "own";
+/**
+ * Who handles the logistics. "supplier": the supplier's CIF package. "own": Finekarts hires the logistics company itself and
+ * pays the FOB package and the freight separately. "none": the product only. This only sets the starting ticks: any line
+ * can still be ticked or unticked on its own, so the FOB and the CIF package can each be included or left out.
+ */
+export type LogisticsController = "supplier" | "own" | "none";
 
 export type CostLineDef = {
   code: string;
@@ -78,6 +83,8 @@ export type CostParams = {
   containers: number;
   payloadPerContainer: number;
   numberOfTransactions: number;
+  /** The product price per MT of this transaction. When set, the base commodity cost follows it. Empty: the example rate. */
+  productPricePerMt?: number;
 };
 
 export const DEFAULT_COST_PARAMS: CostParams = { logisticsController: "supplier", containers: 5, payloadPerContainer: 21, numberOfTransactions: 1 };
@@ -105,7 +112,7 @@ export function totalVolumeMt(p: CostParams) {
 /** The lines that switch on with the logistics controller (own: FOB package and own freight; supplier: CIF package). */
 export function autoSelection(controller: LogisticsController): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  for (const l of COST_LINES) if (l.auto) out[l.code] = l.auto === controller;
+  for (const l of COST_LINES) if (l.auto) out[l.code] = controller !== "none" && l.auto === controller;
   return out;
 }
 
@@ -118,7 +125,9 @@ export function computeCostSchedule(params: CostParams, inputs: CostLineInput[] 
   const lines: CostLineResult[] = COST_LINES.map((def) => {
     const input = byCode.get(def.code);
     const selected = input?.selected ?? (def.code in auto ? auto[def.code] : def.defaultSelected);
-    const unitFee = input?.unitFee ?? def.unitFee;
+    // The base commodity cost follows the product price per MT of the transaction, unless this line was set by hand.
+    const followsPrice = def.code === "PRD-01" && params.productPricePerMt !== undefined && params.productPricePerMt > 0;
+    const unitFee = input?.unitFee ?? (followsPrice ? (params.productPricePerMt as number) : def.unitFee);
     const derived = def.basis === "per_mt" ? mtPerTxn : def.basis === "per_container" ? params.containers : undefined;
     const qty = derived ?? input?.qty ?? def.defaultQty ?? 1;
     const perTxn = selected ? round2(unitFee * qty) : 0;

@@ -43,6 +43,31 @@ describe("the cost schedule follows the client's sheet (v4)", () => {
     expect(r.totalPerTxn).toBe(123800 - 105000 + (1050 - 840) + 525 + (135 - 90));
   });
 
+  it("the base commodity cost follows the product price per MT of the transaction", () => {
+    const r = computeCostSchedule({ ...DEFAULT_COST_PARAMS, productPricePerMt: 1200 });
+    const prd = r.lines.find((l) => l.code === "PRD-01")!;
+    expect(prd.unitFee).toBe(1200);
+    expect(prd.perTxn).toBe(126000);
+    expect(r.totalPerTxn).toBe(123800 - 105000 + 126000);
+    // a rate typed by hand on that line wins over the price
+    const hand = computeCostSchedule({ ...DEFAULT_COST_PARAMS, productPricePerMt: 1200 }, [{ code: "PRD-01", unitFee: 900 }]);
+    expect(hand.lines.find((l) => l.code === "PRD-01")!.perTxn).toBe(94500);
+    // no price: the example rate stays
+    expect(computeCostSchedule(DEFAULT_COST_PARAMS).lines.find((l) => l.code === "PRD-01")!.unitFee).toBe(1000);
+  });
+
+  it("the FOB and the CIF package can each be included or left out, and 'product only' leaves both out", () => {
+    const none = computeCostSchedule({ ...DEFAULT_COST_PARAMS, logisticsController: "none" });
+    const sel = (r: typeof none, code: string) => r.lines.find((l) => l.code === code)!.selected;
+    for (const code of ["LOG-FOB", "LOG-CIF", "LOG-01", "LOG-02", "LOG-03", "RSK-01"]) expect(sel(none, code)).toBe(false);
+    const both = computeCostSchedule({ ...DEFAULT_COST_PARAMS, logisticsController: "own" }, [{ code: "LOG-CIF", selected: true }]);
+    expect(sel(both, "LOG-FOB")).toBe(true);
+    expect(sel(both, "LOG-CIF")).toBe(true);
+    const cifOut = computeCostSchedule(DEFAULT_COST_PARAMS, [{ code: "LOG-CIF", selected: false }]);
+    expect(sel(cifOut, "LOG-CIF")).toBe(false);
+    expect(cifOut.totalPerTxn).toBe(123800 - 11500);
+  });
+
   it("several transactions multiply the per-transaction cost", () => {
     const r = computeCostSchedule({ ...DEFAULT_COST_PARAMS, numberOfTransactions: 3 });
     expect(r.totalPerTxn).toBe(123800);

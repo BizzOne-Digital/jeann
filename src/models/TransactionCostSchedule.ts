@@ -8,7 +8,8 @@ import type { LeanDoc } from "./shared";
 export interface ITransactionCostSchedule {
   transactionId: Types.ObjectId;
   organizationId: Types.ObjectId;
-  logisticsController: "supplier" | "own";
+  logisticsController: "supplier" | "own" | "none";
+  productPricePerMt?: number;
   containers: number;
   payloadPerContainer: number;
   numberOfTransactions: number;
@@ -22,7 +23,8 @@ const schema = new Schema<ITransactionCostSchedule>(
   {
     transactionId: { type: Schema.Types.ObjectId, ref: "Transaction", required: true, unique: true },
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
-    logisticsController: { type: String, enum: ["supplier", "own"], default: "supplier" },
+    logisticsController: { type: String, enum: ["supplier", "own", "none"], default: "supplier" },
+    productPricePerMt: { type: Number, min: 0 },
     containers: { type: Number, default: 5, min: 0 },
     payloadPerContainer: { type: Number, default: 21, min: 0 },
     numberOfTransactions: { type: Number, default: 1, min: 1 },

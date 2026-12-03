@@ -51,6 +51,16 @@ export function TransactionCostSchedulePanel({ transactionId }: { transactionId:
     setMessage(null);
   }
 
+  /** Entering the product price per MT updates the base commodity cost (and every total) at once. */
+  function setPrice(value: string) {
+    const n = value === "" ? undefined : Number(value);
+    setInputs((prev) => {
+      if (!prev["PRD-01"]?.unitFee) return prev;
+      return { ...prev, "PRD-01": { ...prev["PRD-01"], unitFee: undefined } };
+    });
+    change({ productPricePerMt: n !== undefined && Number.isFinite(n) && n >= 0 ? n : undefined });
+  }
+
   /** The lines that follow the logistics controller are reset so they follow the new choice. */
   function changeController(controller: LogisticsController) {
     const auto = new Set(Object.keys(autoSelection(controller)));
@@ -77,7 +87,7 @@ export function TransactionCostSchedulePanel({ transactionId }: { transactionId:
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...params, lines: Object.values(inputs) }),
+        body: JSON.stringify({ ...params, productPricePerMt: params.productPricePerMt ?? null, lines: Object.values(inputs) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Could not save.");
@@ -97,17 +107,36 @@ export function TransactionCostSchedulePanel({ transactionId }: { transactionId:
   return (
     <div className="space-y-5">
       <p className="text-sm text-[var(--stone)]">
-        Staff only. Tick the services used on this transaction and the total follows. Rates and quantities start from the fee schedule and can be changed here for this transaction.
+        Staff only. The amounts shown are examples. Enter the product price per MT and the real rates of this transaction and the totals update. Tick only the services used on this transaction.
         Actual payments (what is due and paid) stay in the Fees and payments tab.
       </p>
 
       <section className="grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4 sm:grid-cols-4">
-        <label className="label">
-          Logistics controller
+        <label className="label sm:col-span-2">
+          Product price per MT (USD)
+          <input
+            className="field mt-1 w-full"
+            type="number"
+            min="0"
+            step="0.01"
+            value={params.productPricePerMt ?? ""}
+            placeholder="Example rate until you enter the price"
+            onChange={(e) => setPrice(e.target.value)}
+          />
+          <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-[var(--stone)]">
+            The base commodity cost follows this price automatically.
+          </span>
+        </label>
+        <label className="label sm:col-span-2">
+          Logistics, quick setup
           <select className="field mt-1 w-full" value={params.logisticsController} onChange={(e) => changeController(e.target.value as LogisticsController)}>
-            <option value="supplier">Supplier (CIF / CFR)</option>
-            <option value="own">Own (FOB)</option>
+            <option value="supplier">Supplier provides the CIF package</option>
+            <option value="own">We hire the logistics company (FOB package and freight paid separately)</option>
+            <option value="none">Product only, no logistics</option>
           </select>
+          <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-[var(--stone)]">
+            This only sets the starting ticks. The FOB and CIF packages and every other line can be ticked or left out one by one below.
+          </span>
         </label>
         <label className="label">
           Containers (20&apos; FCL)
@@ -176,7 +205,14 @@ export function TransactionCostSchedulePanel({ transactionId }: { transactionId:
                         </td>
                         <td className="px-3 py-2">{l.basisLabel}</td>
                         <td className="px-3 py-2">
-                          <input className="field w-24" type="number" min="0" step="0.01" value={l.unitFee} onChange={(e) => setLine(l.code, { unitFee: num(e.target.value) })} />
+                          <input
+                            className="field w-24"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={l.unitFee}
+                            onChange={(e) => (l.code === "PRD-01" ? setPrice(e.target.value) : setLine(l.code, { unitFee: num(e.target.value) }))}
+                          />
                         </td>
                         <td className="px-3 py-2">
                           {derived ? (
