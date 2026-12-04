@@ -2,6 +2,7 @@ import { mkdir, writeFile, readFile, unlink, stat } from "fs/promises";
 import path from "path";
 import { getEnv } from "@/lib/config/env";
 import { signStorageUrl } from "@/lib/storage/signing";
+import { decryptObject, encryptObject } from "@/lib/storage/encryption";
 import type {
   PutObjectInput,
   PutObjectResult,
@@ -31,7 +32,7 @@ export class LocalStorageProvider implements StorageProvider {
     const filePath = resolvePrivatePath(input.key);
     await ensureDir(filePath);
     const body = Buffer.from(input.body);
-    await writeFile(filePath, body);
+    await writeFile(filePath, encryptObject(input.key, body));
     return { key: input.key, size: body.length, mimeType: input.mimeType };
   }
 
@@ -83,7 +84,7 @@ export class LocalStorageProvider implements StorageProvider {
 
 /** Read private object bytes (for signed URL route handlers). */
 export async function readPrivateObject(key: string): Promise<Buffer> {
-  return readFile(resolvePrivatePath(key));
+  return decryptObject(key, await readFile(resolvePrivatePath(key)));
 }
 
 export { PRIVATE_ROOT, PUBLIC_ROOT };
