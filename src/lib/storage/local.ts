@@ -84,6 +84,10 @@ export class LocalStorageProvider implements StorageProvider {
 
 /** Read private object bytes (for signed URL route handlers). */
 export async function readPrivateObject(key: string): Promise<Buffer> {
+  if (getEnv().STORAGE_PROVIDER === "s3") {
+    const { readS3Object } = await import("@/lib/storage/s3");
+    return decryptObject(key, await readS3Object(key));
+  }
   return decryptObject(key, await readFile(resolvePrivatePath(key)));
 }
 
