@@ -8,7 +8,8 @@ import {
   loadShipmentLotTrackingView,
   syncShipmentLotLiveTracking,
 } from "@/lib/shipments/lot-tracking-view";
-import { addTrackingReference, recordTrackingEvent } from "@/lib/shipments/tracking-service";
+import { addTrackingReference, recordTrackingEvent, replaceTrackingReference } from "@/lib/shipments/tracking-service";
+import { recordTrackingCheck } from "@/lib/shipments/tracking-evidence";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,30 @@ function viewerSideFromRoles(
   if (roles.some((r) => r.startsWith("buyer_"))) return "buyer";
   if (roles.some((r) => r.startsWith("supplier_"))) return "supplier";
   throw new ForbiddenError("Shipment access denied for this role");
+}
+
+type Ctx = { userId: string; memberships: { status: string; organizationId: string }[] };
+
+/** Saved as evidence for both parties. A failure to save must never block the person from seeing the tracking. */
+async function saveCheck(
+  ctx: Ctx,
+  lotId: string,
+  viewerSide: "internal" | "buyer" | "supplier",
+  trigger: "opened" | "refresh",
+  view: Parameters<typeof recordTrackingCheck>[0]["view"],
+) {
+  try {
+    await recordTrackingCheck({
+      lotId,
+      userId: ctx.userId,
+      organizationId: ctx.memberships.find((m) => m.status === "active")?.organizationId,
+      viewerSide,
+      trigger,
+      view,
+    });
+  } catch (error) {
+    console.error("tracking evidence not saved", error);
+  }
 }
 
 export async function GET(_request: NextRequest, { params }: Params) {
@@ -38,6 +63,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const view = await loadShipmentLotTrackingView(id, viewerSide, {
       canManageTracking: canManage,
     });
+    await saveCheck(auth.ctx, id, viewerSide, "opened", view);
     return NextResponse.json(view);
   } catch (error) {
     return handleApiError(error);
@@ -59,10 +85,20 @@ const postSchema = z.discriminatedUnion("action", [
     supplierVisible: z.boolean().optional(),
   }),
   z.object({
+    action: z.literal("replace_reference"),
+    referenceId: z.string().min(1),
+    trackingNumber: z.string().min(1),
+    hsCode: z.string().optional(),
+    companyName: z.string().optional(),
+    reason: z.string().min(1),
+  }),
+  z.object({
     action: z.literal("add_reference"),
     provider: z.string(),
     referenceType: z.string(),
     trackingNumber: z.string(),
+    hsCode: z.string().optional(),
+    companyName: z.string().optional(),
     carrier: z.string().optional(),
     scac: z.string().optional(),
   }),
@@ -86,6 +122,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           auth.ctx.isInternal && authContextHasPermission(auth.ctx, "shipments:write"),
       });
 
+      await saveCheck(auth.ctx, id, viewerSide, "refresh", view);
       return NextResponse.json({
         ...view,
         sync: { refreshed: result.refreshed, snapshot: result.snapshot },
@@ -116,11 +153,28 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ id: String(evt._id) });
     }
 
+    if (body.action === "replace_reference") {
+      // The BL can be switched at sea: staff move the shipment to the new number and the old one is kept as history.
+      if (!auth.ctx.isInternal) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      const ref = await replaceTrackingReference({
+        shipmentLotId: id,
+        referenceId: body.referenceId,
+        trackingNumber: body.trackingNumber,
+        hsCode: body.hsCode,
+        companyName: body.companyName,
+        reason: body.reason,
+        actorUserId: auth.ctx.userId,
+      });
+      return NextResponse.json({ id: String(ref._id) });
+    }
+
     const ref = await addTrackingReference({
       shipmentLotId: id,
       provider: body.provider,
       referenceType: body.referenceType,
       trackingNumber: body.trackingNumber,
+      hsCode: body.hsCode,
+      companyName: body.companyName,
       carrier: body.carrier,
       scac: body.scac,
       dataSource:

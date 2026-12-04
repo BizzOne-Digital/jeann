@@ -684,3 +684,113 @@ a {
     display: none;
   }
 }
+
+/* ---- Portal polish (visual only: no layout or behaviour changes) ---- */
+.portal-shell {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(58, 107, 140, 0.09), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, rgba(196, 163, 90, 0.08), transparent 60%),
+    #f3f6f8;
+}
+
+/* Cards: softer edge, rounder corners, a little depth. */
+.portal-shell .bg-white[class*="border"] {
+  border-color: rgba(19, 41, 61, 0.08);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgba(19, 41, 61, 0.04), 0 14px 32px -18px rgba(19, 41, 61, 0.18);
+}
+
+/* Section headings in the display face. */
+.portal-shell main h2 {
+  font-family: var(--font-display), serif;
+  letter-spacing: 0.005em;
+}
+
+/* Primary buttons: navy with a quiet gradient, a gentle lift on hover. */
+.portal-shell button[class*="bg-[var(--navy)]"],
+.portal-shell a[class*="bg-[var(--navy)]"] {
+  background-image: linear-gradient(180deg, #24496f 0%, var(--navy) 100%);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 14px -8px rgba(27, 58, 92, 0.7);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.portal-shell button[class*="bg-[var(--navy)]"]:hover:not(:disabled),
+.portal-shell a[class*="bg-[var(--navy)]"]:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 18px -8px rgba(27, 58, 92, 0.75);
+}
+
+/* Fields: a clear, warm focus ring. */
+.portal-shell input:not([type="checkbox"]):not([type="radio"]),
+.portal-shell select,
+.portal-shell textarea {
+  border-radius: 0.6rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.portal-shell input:focus,
+.portal-shell select:focus,
+.portal-shell textarea:focus {
+  outline: none;
+  border-color: var(--ocean);
+  box-shadow: 0 0 0 3px rgba(58, 107, 140, 0.18);
+}
+
+/* Tabs on a transaction. */
+.portal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.portal-tab {
+  position: relative;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--stone);
+  border-radius: 0.6rem 0.6rem 0 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.portal-tab:hover {
+  color: var(--navy);
+  background: rgba(27, 58, 92, 0.05);
+}
+.portal-tab[aria-selected="true"] {
+  color: var(--navy);
+  font-weight: 600;
+  background: #fff;
+}
+.portal-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--gold), var(--accent-orange));
+}
+
+/* Page header band. */
+.portal-header {
+  position: relative;
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.portal-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 4.5rem;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold), var(--accent-orange));
+}
+
+/* Side menu: the current page gets a gold marker. */
+.portal-shell aside nav a[class*="bg-white/15"] {
+  box-shadow: inset 3px 0 0 var(--gold);
+}

@@ -14,6 +14,8 @@ type TrackingView = {
     trackingNumber: string;
     carrier?: string;
     lastSynchronizedAt?: string;
+    hsCode?: string;
+    companyName?: string;
   }>;
   snapshot: {
     reference: string;
@@ -39,19 +41,49 @@ type TrackingView = {
   disclaimer: string;
 };
 
+type Evidence = {
+  intact: boolean;
+  checks: Array<{
+    id: string;
+    checkedAt: string;
+    checkedBy: string;
+    trigger: string;
+    trackingNumber?: string;
+    hsCode?: string;
+    status?: string;
+    lastLocation?: string;
+    lastEventAt?: string;
+    eta?: string;
+    eventCount: number;
+    liveData: boolean;
+    hash: string;
+  }>;
+};
+
 export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
   const [data, setData] = useState<TrackingView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const [switchFor, setSwitchFor] = useState<string | null>(null);
+  const [sw, setSw] = useState({ trackingNumber: "", hsCode: "", reason: "" });
   const [form, setForm] = useState({
     integration: "terminal49" as "terminal49" | "easypost" | "manual",
     referenceType: "container",
     trackingNumber: "",
     scac: "",
     carrier: "USPS",
+    hsCode: "",
+    companyName: "",
   });
+
+  const loadEvidence = useCallback(() => {
+    return fetch(`/api/shipments/lots/${lotId}/tracking/evidence`)
+      .then(async (res) => (res.ok ? setEvidence(await res.json()) : undefined))
+      .catch(() => undefined);
+  }, [lotId]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -61,10 +93,11 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
         if (!res.ok) throw new Error(json.error ?? "Unable to load tracking");
         setData(json);
         setError(null);
+        void loadEvidence();
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Error"))
       .finally(() => setLoading(false));
-  }, [lotId]);
+  }, [lotId, loadEvidence]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,6 +108,7 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
         if (!res.ok) throw new Error(json.error ?? "Unable to load tracking");
         setData(json);
         setError(null);
+        void fetch(`/api/shipments/lots/${lotId}/tracking/evidence`).then(async (r) => (r.ok && !cancelled ? setEvidence(await r.json()) : undefined)).catch(() => undefined);
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : "Error");
@@ -98,6 +132,7 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Sync failed");
       setData(json);
+      void loadEvidence();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sync failed");
     } finally {
@@ -150,6 +185,8 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
           provider: form.integration,
           referenceType: form.integration === "easypost" ? "parcel" : form.referenceType,
           trackingNumber: form.trackingNumber.trim(),
+          hsCode: form.hsCode.trim() || undefined,
+          companyName: form.companyName.trim() || undefined,
           scac: form.integration === "terminal49" ? form.scac.trim() || undefined : undefined,
           carrier:
             form.integration === "easypost" || form.integration === "manual"
@@ -166,10 +203,40 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
         trackingNumber: "",
         scac: "",
         carrier: "USPS",
+        hsCode: "",
+        companyName: "",
       });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start tracking");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleSwitch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!switchFor) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/shipments/lots/${lotId}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "replace_reference",
+          referenceId: switchFor,
+          trackingNumber: sw.trackingNumber.trim(),
+          hsCode: sw.hsCode.trim() || undefined,
+          reason: sw.reason.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Could not switch the BL");
+      setSwitchFor(null);
+      setSw({ trackingNumber: "", hsCode: "", reason: "" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch the BL");
     } finally {
       setSyncing(false);
     }
@@ -283,6 +350,23 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
                   />
                 </label>
               )}
+              <label className="text-sm">
+                <span className="text-[var(--stone)]">HS code on the Bill of Lading</span>
+                <input
+                  className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5"
+                  value={form.hsCode}
+                  onChange={(ev) => setForm((f) => ({ ...f, hsCode: ev.target.value }))}
+                  placeholder="e.g. 1511.10"
+                />
+              </label>
+              <label className="text-sm">
+                <span className="text-[var(--stone)]">Company name on the Bill of Lading</span>
+                <input
+                  className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5"
+                  value={form.companyName}
+                  onChange={(ev) => setForm((f) => ({ ...f, companyName: ev.target.value }))}
+                />
+              </label>
               <div className="flex gap-2 sm:col-span-2">
                 <button type="submit" disabled={syncing} className="rounded bg-[var(--navy)] px-3 py-1.5 text-sm text-white">
                   Start tracking
@@ -349,15 +433,34 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
                   <span className="text-[var(--stone)]">({r.referenceType.replace(/_/g, " ")})</span>
                 </span>
                 <span className="text-xs text-[var(--stone)]">
+                  {r.hsCode ? `HS ${r.hsCode} · ` : ""}
                   {r.provider}
                   {r.lastSynchronizedAt
                     ? ` · synced ${new Date(r.lastSynchronizedAt).toLocaleString()}`
                     : ""}
                 </span>
+                {data.capabilities.canManageTracking && (
+                  <button type="button" className="text-xs font-medium text-[var(--navy)] underline" onClick={() => setSwitchFor(r.id)}>
+                    BL switched
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </div>
+      )}
+
+      {data.capabilities.canManageTracking && switchFor && (
+        <form onSubmit={handleSwitch} className="grid gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm sm:grid-cols-2">
+          <h4 className="font-medium text-[var(--navy)] sm:col-span-2">The Bill of Lading was switched. The old number stays in the record as history.</h4>
+          <input required className="rounded border border-[var(--line)] px-2 py-1.5" placeholder="New BL / tracking number" value={sw.trackingNumber} onChange={(ev) => setSw((x) => ({ ...x, trackingNumber: ev.target.value }))} />
+          <input className="rounded border border-[var(--line)] px-2 py-1.5" placeholder="Updated HS code (if changed)" value={sw.hsCode} onChange={(ev) => setSw((x) => ({ ...x, hsCode: ev.target.value }))} />
+          <input required className="rounded border border-[var(--line)] px-2 py-1.5 sm:col-span-2" placeholder="Reason (e.g. switched by the logistics company at sea)" value={sw.reason} onChange={(ev) => setSw((x) => ({ ...x, reason: ev.target.value }))} />
+          <div className="flex gap-2 sm:col-span-2">
+            <button type="submit" disabled={syncing} className="rounded bg-[var(--navy)] px-3 py-1.5 text-white">Save the new number</button>
+            <button type="button" className="text-[var(--stone)]" onClick={() => setSwitchFor(null)}>Cancel</button>
+          </div>
+        </form>
       )}
 
       {data.capabilities.canManageTracking && (
@@ -402,6 +505,38 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
                 </div>
                 <div>{e.description}</div>
                 {e.location && <div className="text-[var(--stone)]">{e.location}</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-medium text-[var(--navy)]">Saved checks (evidence)</h4>
+          {evidence ? (
+            <span className={`rounded px-2 py-0.5 text-xs ${evidence.intact ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+              {evidence.intact ? "Record intact" : "Record has been altered"}
+            </span>
+          ) : null}
+        </div>
+        <p className="mb-2 text-xs text-[var(--stone)]">
+          Every time the tracking is opened or refreshed, what it showed is saved here, with who checked and when. The buyer, the supplier and Finekarts read the same record, and it cannot be edited.
+        </p>
+        {!evidence || evidence.checks.length === 0 ? (
+          <p className="text-sm text-[var(--stone)]">No checks saved yet.</p>
+        ) : (
+          <ul className="divide-y rounded border border-[var(--line)] bg-white text-sm">
+            {[...evidence.checks].reverse().map((c) => (
+              <li key={c.id} className="px-3 py-2">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-medium">{new Date(c.checkedAt).toLocaleString()} · {c.checkedBy}</span>
+                  <span className="text-xs text-[var(--stone)]">{c.trigger === "refresh" ? "Refreshed" : "Opened"} · {c.liveData ? "live carrier data" : "recorded milestones"}</span>
+                </div>
+                <div className="text-[var(--stone)]">
+                  {[c.status ? c.status.replace(/_/g, " ") : undefined, c.lastLocation, c.trackingNumber, c.hsCode ? `HS ${c.hsCode}` : undefined, `${c.eventCount} event(s)`].filter(Boolean).join(" · ")}
+                </div>
+                <div className="font-mono text-[10px] text-[var(--stone)]">{c.hash.slice(0, 16)}</div>
               </li>
             ))}
           </ul>

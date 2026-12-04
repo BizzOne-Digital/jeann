@@ -147,16 +147,12 @@ export function TransactionWorkspaceTabs({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-2">
+      <div className="portal-tabs" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-              tab === t.id
-                ? "bg-[var(--navy)] text-white"
-                : "text-[var(--stone)] hover:bg-[var(--mist)]"
-            }`}
+            className="portal-tab" role="tab" aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
           >
             {t.label}

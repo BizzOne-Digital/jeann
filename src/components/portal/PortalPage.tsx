@@ -11,7 +11,7 @@ export function PortalPage({
 }) {
   return (
     <>
-      <header className="mb-7">
+      <header className="portal-header">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--ocean)]">
           Finekarts portal
         </p>

@@ -132,6 +132,8 @@ export async function loadShipmentLotTrackingView(
       referenceType: r.referenceType,
       trackingNumber: r.trackingNumber,
       carrier: r.carrier,
+      hsCode: r.hsCode,
+      companyName: r.companyName,
       dataSource: r.dataSource,
       lastSynchronizedAt: r.lastSynchronizedAt?.toISOString(),
     })),

@@ -106,14 +106,23 @@ export async function GET(request: NextRequest) {
     const auth = await requireApiAuth();
     if ("error" in auth) return auth.error;
     const trackingNumber = request.nextUrl.searchParams.get("trackingNumber")?.trim();
-    if (!trackingNumber) {
-      return NextResponse.json({ error: "trackingNumber is required." }, { status: 400 });
+    const hsCode = request.nextUrl.searchParams.get("hsCode")?.trim();
+    const company = request.nextUrl.searchParams.get("company")?.trim();
+    // As printed on the Bill of Lading: the number, or the HS code together with the company name.
+    if (!trackingNumber && !(hsCode && company)) {
+      return NextResponse.json({ error: "Give the tracking number, or the HS code and the company name from the Bill of Lading." }, { status: 400 });
     }
     const { tryConnectMongo } = await import("@/lib/db/mongoose");
     await tryConnectMongo();
     const { TrackingReference, ShipmentTrackingEvent, ShipmentLot } = await import("@/models");
     const { resolveShipmentViewerSide } = await import("@/lib/shipments/access");
-    const refs = await TrackingReference.find({ trackingNumber }).limit(20).lean();
+    const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const filter: Record<string, unknown> = {};
+    if (trackingNumber) filter.trackingNumber = trackingNumber;
+    if (hsCode) filter.hsCode = hsCode;
+    if (company) filter.companyName = new RegExp("^" + escape(company) + "$", "i");
+    // Numbers that were replaced when the BL was switched still find the shipment.
+    const refs = await TrackingReference.find(filter).limit(20).lean();
     const results = [];
     for (const ref of refs) {
       const lot = await ShipmentLot.findById(ref.shipmentLotId).lean();
@@ -137,6 +146,8 @@ export async function GET(request: NextRequest) {
           referenceType: ref.referenceType,
           carrier: ref.carrier,
           dataSource: ref.dataSource,
+          replacedBy: ref.supersededByReferenceId ? String(ref.supersededByReferenceId) : undefined,
+          replacedAt: ref.supersededAt,
         },
         events: events.map((e) => ({
           id: String(e._id),

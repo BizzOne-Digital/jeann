@@ -13,6 +13,8 @@ export async function addTrackingReference(input: {
   referenceType: string;
   trackingNumber: string;
   carrier?: string;
+  hsCode?: string;
+  companyName?: string;
   scac?: string;
   dataSource?: string;
   actorUserId: string;
@@ -21,6 +23,8 @@ export async function addTrackingReference(input: {
   const { TrackingReference } = await import("@/models");
 
   const ref = await TrackingReference.create({
+    hsCode: input.hsCode,
+    companyName: input.companyName,
     shipmentLotId: new Types.ObjectId(input.shipmentLotId),
     provider: input.provider,
     referenceType: input.referenceType,
@@ -157,4 +161,49 @@ export function normalizeWebhookEvents(
     });
   }
   return results;
+}
+
+/**
+ * The BL was switched (often at sea): the shipment follows the new number, the old one stays as history
+ * with the date and the reason, so the whole chain of references can be shown in a dispute.
+ */
+export async function replaceTrackingReference(input: {
+  shipmentLotId: string;
+  referenceId: string;
+  trackingNumber: string;
+  hsCode?: string;
+  companyName?: string;
+  reason: string;
+  actorUserId: string;
+}) {
+  await tryConnectMongo();
+  const { TrackingReference } = await import("@/models");
+  const old = await TrackingReference.findOne({ _id: input.referenceId, shipmentLotId: new Types.ObjectId(input.shipmentLotId), active: true });
+  if (!old) throw new Error("reference_not_found");
+
+  const fresh = await addTrackingReference({
+    shipmentLotId: input.shipmentLotId,
+    provider: old.provider,
+    referenceType: old.referenceType,
+    trackingNumber: input.trackingNumber,
+    carrier: old.carrier,
+    hsCode: input.hsCode ?? old.hsCode,
+    companyName: input.companyName ?? old.companyName,
+    dataSource: old.dataSource,
+    actorUserId: input.actorUserId,
+  });
+  old.active = false;
+  old.supersededByReferenceId = fresh._id;
+  old.supersededAt = new Date();
+  old.supersedeReason = input.reason;
+  await old.save();
+  await writeAuditEvent({
+    action: "tracking.reference_replaced",
+    targetType: "tracking_reference",
+    targetId: String(old._id),
+    actorUserId: input.actorUserId,
+    result: "success",
+    metadata: { newReferenceId: String(fresh._id), reason: input.reason },
+  });
+  return fresh;
 }
