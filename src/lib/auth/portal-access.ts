@@ -15,6 +15,20 @@ const allowedRoles: Record<PortalArea, string[]> = {
   admin: ["ceo_super_admin", "general_manager"],
 };
 
+/** True for the roles that run the admin area (CEO and General Manager). Never redirects. */
+export async function hasAdminAccess(): Promise<boolean> {
+  const session = await getSession();
+  if (!session || !isMongoConfigured()) return false;
+  await tryConnectMongo();
+  const membership = await OrganizationMembership.findOne({
+    userId: session.userId,
+    status: "active",
+    deletedAt: null,
+    roles: { $in: allowedRoles.admin },
+  }).lean();
+  return Boolean(membership);
+}
+
 export async function requirePortalAccess(area: PortalArea) {
   const session = await getSession();
   if (!session) redirect("/login");

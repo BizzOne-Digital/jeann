@@ -73,12 +73,15 @@ export function TransactionWorkspaceTabs({
   mode,
   showFinance = false,
   showStaffActions = false,
+  showCostSchedule = false,
 }: {
   transactionId: string;
   apiBase: string;
   mode: "buyer" | "supplier";
   showFinance?: boolean;
   showStaffActions?: boolean;
+  /** Only the CEO and the General Manager see the cost schedule. */
+  showCostSchedule?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [data, setData] = useState<TxDetail | null>(null);
@@ -131,7 +134,8 @@ export function TransactionWorkspaceTabs({
     { id: "shipments", label: "Shipment tracking" },
     ...(workflowMode === "buyer" && !showStaffActions ? [{ id: "invoices" as Tab, label: "Invoices" }] : []),
     // LC, banking and amendment fees, the MT101 deposit and the supplier payment: staff only.
-    ...(showStaffActions ? [{ id: "costs" as Tab, label: "Cost schedule" }, { id: "fees" as Tab, label: "Fees and payments" }] : []),
+    ...(showStaffActions && showCostSchedule ? [{ id: "costs" as Tab, label: "Cost schedule" }] : []),
+    ...(showStaffActions ? [{ id: "fees" as Tab, label: "Fees and payments" }] : []),
     ...(showFinance ? [{ id: "finance" as Tab, label: "Finance" }] : []),
     { id: "banking", label: "Banking" },
   ];
@@ -278,7 +282,7 @@ export function TransactionWorkspaceTabs({
         <InspectionRequestPanel transactionId={transactionId} isStaff={showStaffActions} />
       ) : null}
 
-      {tab === "costs" && showStaffActions ? <TransactionCostSchedulePanel transactionId={transactionId} /> : null}
+      {tab === "costs" && showStaffActions && showCostSchedule ? <TransactionCostSchedulePanel transactionId={transactionId} /> : null}
       {tab === "fees" && showStaffActions ? (
         <TransactionFeesPanel transactionId={transactionId} isSupplierOrder={workflowMode === "supplier"} />
       ) : null}

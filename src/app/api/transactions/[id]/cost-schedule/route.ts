@@ -73,10 +73,10 @@ function view(saved: SavedSchedule | null, fromOrder: { productPricePerMt?: numb
   return { params, inputs, saved: Boolean(saved), auto: { supplier: autoSelection("supplier"), own: autoSelection("own") }, ...computeCostSchedule(params, inputs) };
 }
 
-/** Staff only: the services this transaction uses and what they cost. Buyers, suppliers, agents and brokers never see it. */
+/** CEO and General Manager only (admin access): the services this transaction uses and what they cost. Everyone else never sees it. */
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireApiAuth({ permissions: "finance:read" });
+    const auth = await requireApiAuth({ permissions: "admin:access" });
     if ("error" in auth) return auth.error;
     if (!auth.ctx.isInternal) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     const { id } = await params;
@@ -90,7 +90,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireApiAuth({ permissions: "finance:write" });
+    const auth = await requireApiAuth({ permissions: "admin:access" });
     if ("error" in auth) return auth.error;
     if (!auth.ctx.isInternal) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     const { id } = await params;

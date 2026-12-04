@@ -1,6 +1,6 @@
 import { PortalPage } from "@/components/portal/PortalPage";
 import { TransactionWorkspaceTabs } from "@/components/portal/TransactionWorkspaceTabs";
-import { requirePortalAccess } from "@/lib/auth/portal-access";
+import { hasAdminAccess, requirePortalAccess } from "@/lib/auth/portal-access";
 
 export default async function WorkspaceTransactionDetailPage({
   params,
@@ -8,6 +8,7 @@ export default async function WorkspaceTransactionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   await requirePortalAccess("workspace");
+  const showCostSchedule = await hasAdminAccess();
   const { id } = await params;
 
   return (
@@ -21,6 +22,7 @@ export default async function WorkspaceTransactionDetailPage({
         mode="buyer"
         showFinance
         showStaffActions
+        showCostSchedule={showCostSchedule}
       />
     </PortalPage>
   );
