@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
 
     const auth = await requireApiAuth({ permissions: "shipments:write" });
     if ("error" in auth) return auth.error;
+    if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
 
     if (body.action === "add_reference") {
       const parsed = refSchema.parse(body);

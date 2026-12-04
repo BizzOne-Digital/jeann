@@ -57,14 +57,9 @@ export async function openRequestFromIntermediaryDeal(deal: DealLike) {
     legalName: deal.buyerCompanyName,
     country: deal.buyerCountry,
   });
-  const notes = [
-    deal.notes,
-    deal.channel === "broker" && deal.supplierCompanyName
-      ? `Supplier introduced by the broker: ${deal.supplierCompanyName}${deal.supplierContactName ? ` (${deal.supplierContactName})` : ""}`
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  // The supplier the broker introduced stays on the broker's own submission and is shown to managers only.
+  // It must never be written into the request: the buyer reads that.
+  const notes = deal.notes ?? "";
 
   const request = await PurchaseRequest.create({
     reference: generateLeadReference(deal.channel === "agent" ? "AR" : "BKR"),

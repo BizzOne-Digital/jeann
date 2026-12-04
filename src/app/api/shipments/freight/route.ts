@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireApiAuth({ permissions: "shipments:write" });
     if ("error" in auth) return auth.error;
+    if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
 
     const body = schema.parse(await request.json());
     const { FreightBooking } = await import("@/models");

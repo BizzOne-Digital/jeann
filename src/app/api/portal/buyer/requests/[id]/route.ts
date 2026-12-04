@@ -24,7 +24,10 @@ export async function GET(
       organizationId: access.organizationId,
     }).lean();
     if (!doc) return NextResponse.json({ error: "Not found." }, { status: 404 });
-    return NextResponse.json({ request: doc });
+    // Only what the buyer needs. Internal fields (assignment, IP hash, consent evidence, agent file link) stay out.
+    const { ipHash, consentEvidence, submittedByUserId, assignedEmployeeId, reviewComments, agentDealId, ...visible } = doc as Record<string, unknown>;
+    void ipHash; void consentEvidence; void submittedByUserId; void assignedEmployeeId; void reviewComments; void agentDealId;
+    return NextResponse.json({ request: visible });
   } catch (error) {
     return handleApiError(error);
   }

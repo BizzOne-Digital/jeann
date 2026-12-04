@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { Types } from "mongoose";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import {
   SHIPPING_DOCUMENT_CATALOGUE,
@@ -80,6 +81,24 @@ export async function POST(request: NextRequest) {
 
     if (body.action === "buyer_input") {
       const parsed = buyerInputSchema.parse(body);
+      // Only staff, or the buyer that owns the transaction of this checklist, may add to it.
+      if (!auth.ctx.isInternal) {
+        const { ShipmentDocumentChecklist, Transaction } = await import("@/models");
+        const found = Types.ObjectId.isValid(parsed.checklistId)
+          ? await ShipmentDocumentChecklist.findById(parsed.checklistId).select("transactionId").lean()
+          : null;
+        const tx = found ? await Transaction.findById(found.transactionId).select("organizationId").lean() : null;
+        const ownsIt = Boolean(
+          tx &&
+            auth.ctx.memberships.some(
+              (m) =>
+                m.status === "active" &&
+                m.organizationId === String(tx.organizationId) &&
+                m.roles.some((r: string) => r === "buyer_org_admin" || r === "buyer_member"),
+            ),
+        );
+        if (!ownsIt) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      }
       const checklist = await submitBuyerDocumentRequests({
         checklistId: parsed.checklistId,
         actorUserId: auth.ctx.userId,
@@ -103,6 +122,7 @@ export async function POST(request: NextRequest) {
 
     const authWrite = await requireApiAuth({ permissions: "shipments:write" });
     if ("error" in authWrite) return authWrite.error;
+    if (!authWrite.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
 
     if (body.action === "create_template") {
       const t = templateSchema.parse(body);

@@ -11,6 +11,7 @@ export async function GET() {
   try {
     const auth = await requireApiAuth({ permissions: "documents:read" });
     if ("error" in auth) return auth.error;
+    if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
     const { ESignatureEnvelope } = await import("@/models");
     const items = await ESignatureEnvelope.find().sort({ createdAt: -1 }).limit(50).lean();
     return NextResponse.json({
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const auth = await requireApiAuth({ permissions: "documents:write" });
     if ("error" in auth) return auth.error;
+    if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
 
     if (body.action === "send") {
       const envelope = await sendESignatureEnvelope(body.envelopeId, auth.sessionUserId);

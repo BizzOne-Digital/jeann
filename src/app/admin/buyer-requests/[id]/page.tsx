@@ -27,6 +27,8 @@ export default async function AdminBuyerRequestPage({ params }: { params: Promis
   const { PurchaseRequest } = await import("@/models");
   const r = await PurchaseRequest.findById(id).lean();
   if (!r) notFound();
+  const { AgentDeal } = await import("@/models");
+  const deal = r.agentDealId ? await AgentDeal.findById(r.agentDealId).select("supplierCompanyName supplierContactName").lean() : null;
 
   return (
     <PortalPage title={`Request ${r.reference}`} description="Read what the buyer submitted, then reply or move it forward.">
@@ -54,6 +56,7 @@ export default async function AdminBuyerRequestPage({ params }: { params: Promis
             <Row label="Message" value={r.message} />
             <Row label="Attachments" value={r.attachments?.length ? `${r.attachments.length} file(s)` : undefined} />
             <Row label="Submitted as" value={(r.submissionKind ?? "").replace(/_/g, " ")} />
+            <Row label="Supplier the broker introduced (managers only)" value={[deal?.supplierCompanyName, deal?.supplierContactName].filter(Boolean).join(" · ")} />
             <Row label="Came from" value={r.channel === "agent" ? "Agent portal" : r.channel === "broker" ? "Broker portal" : "Buyer portal"} />
           </dl>
           {r.agentDealId ? (

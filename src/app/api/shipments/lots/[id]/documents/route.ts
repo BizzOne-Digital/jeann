@@ -68,11 +68,23 @@ export async function POST(request: NextRequest, { params }: Params) {
           bankingVisible: form.get("bankingVisible") ?? undefined,
         });
 
+      // The transaction and the owner come from the shipment itself, never from the form.
+      const { Transaction } = await import("@/models");
+      const lotTx = await Transaction.findById(lot.transactionId).select("organizationId").lean();
+      if (!lotTx) return NextResponse.json({ error: "Shipment not found." }, { status: 404 });
+      if (!auth.ctx.isInternal) {
+        // An outside party can only share a file with its own side, and never with the bank.
+        const side = lot.transactionSide === "buyer_sale" ? "buyer" : "supplier";
+        meta.buyerVisible = side === "buyer" ? meta.buyerVisible : false;
+        meta.supplierVisible = side === "supplier" ? meta.supplierVisible : false;
+        meta.bankingVisible = false;
+      }
+
       const buffer = Buffer.from(await file.arrayBuffer());
       const result = await uploadShippingDocument({
         shipmentLotId: String(lot._id),
-        organizationId: meta.organizationId,
-        transactionId: meta.transactionId,
+        organizationId: String(lotTx.organizationId),
+        transactionId: String(lot.transactionId),
         checklistRequirementId: meta.checklistRequirementId,
         shippingDocumentType: meta.shippingDocumentType,
         title: meta.title,

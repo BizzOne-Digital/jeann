@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
     if (body.action === "add_event") {
       const auth = await requireApiAuth({ permissions: "shipments:write" });
       if ("error" in auth) return auth.error;
+      if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
       const parsed = trackingSchema.parse(body);
       const { ShipmentTrackingEvent } = await import("@/models");
       const event = await ShipmentTrackingEvent.create({
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
     if (body.action === "create_claim") {
       const auth = await requireApiAuth({ permissions: "transactions:write" });
       if ("error" in auth) return auth.error;
+      if (!auth.ctx.isInternal) return NextResponse.json({ error: "Only Finekarts staff can do this." }, { status: 403 });
       const parsed = claimSchema.parse(body);
       const { createTradeClaim } = await import("@/lib/shipments/claim-service");
       const claim = await createTradeClaim({
