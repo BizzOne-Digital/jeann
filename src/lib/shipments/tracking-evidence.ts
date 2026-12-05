@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { Types } from "mongoose";
 import { tryConnectMongo } from "@/lib/db/mongoose";
+import { trackingGroupLotIds } from "@/lib/shipments/tracking-group";
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json | undefined };
 
@@ -43,7 +44,7 @@ export async function recordTrackingCheck(input: {
 
   const lot = await ShipmentLot.findById(lotObjectId).select("transactionId").lean();
   const ref = input.view.references[0];
-  const refDoc = ref ? await TrackingReference.findOne({ shipmentLotId: lotObjectId, trackingNumber: ref.trackingNumber, active: true }).select("hsCode").lean() : null;
+  const refDoc = ref ? await TrackingReference.findOne({ trackingNumber: ref.trackingNumber, active: true }).select("hsCode").lean() : null;
   // Opening again within 15 minutes adds nothing, unless the number or the HS code changed in between.
   if (input.trigger === "opened") {
     const recent = await TrackingCheck.findOne({
@@ -116,12 +117,17 @@ export async function recordTrackingCheck(input: {
 export async function listTrackingEvidence(lotId: string, viewer: "internal" | "buyer" | "supplier") {
   await tryConnectMongo();
   const { TrackingCheck } = await import("@/models");
-  const rows = await TrackingCheck.find({ shipmentLotId: new Types.ObjectId(lotId) }).sort({ checkedAt: 1, _id: 1 }).lean();
-  let prev = "";
+  const group = await trackingGroupLotIds(lotId);
+  const rows = await TrackingCheck.find({ shipmentLotId: { $in: group.map((g) => new Types.ObjectId(g)) } })
+    .sort({ checkedAt: 1, _id: 1 })
+    .lean();
+  // Each shipment keeps its own chain; the record is intact only when every chain is.
+  const prevByLot = new Map<string, string>();
   let intact = true;
   for (const r of rows) {
+    const key = String(r.shipmentLotId);
+    const prev = prevByLot.get(key) ?? "";
     const snap = r.snapshot as Record<string, unknown>;
-    // The fields shown must still be the ones that were hashed, not only the hashed copy.
     const same =
       (r.trackingNumber ?? undefined) === (snap.trackingNumber as string | undefined) &&
       (r.hsCode ?? undefined) === (snap.hsCode as string | undefined) &&
@@ -134,13 +140,13 @@ export async function listTrackingEvidence(lotId: string, viewer: "internal" | "
       r.viewerSide === snap.viewerSide &&
       String(r.checkedByUserId) === snap.checkedByUserId &&
       new Date(r.checkedAt).toISOString() === snap.checkedAt;
-    const ok = same && r.prevHash === prev && hashCheck(r.prevHash, snap) === r.hash;
-    if (!ok) intact = false;
-    prev = r.hash;
+    if (!(same && r.prevHash === prev && hashCheck(r.prevHash, snap) === r.hash)) intact = false;
+    prevByLot.set(key, r.hash);
   }
   const label = { internal: "Finekarts", buyer: "Buyer", supplier: "Supplier" } as const;
   return {
     intact,
+    shared: group.length > 1,
     checks: rows.map((r) => ({
       id: String(r._id),
       checkedAt: r.checkedAt,

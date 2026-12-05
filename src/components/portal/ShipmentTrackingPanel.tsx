@@ -15,6 +15,7 @@ type TrackingView = {
     trackingNumber: string;
     carrier?: string;
     lastSynchronizedAt?: string;
+    shared?: boolean;
     hsCode?: string;
     hsCodeHistory?: Array<{ hsCode: string; changedAt: string }>;
     companyName?: string;
@@ -474,7 +475,10 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
                 {r.hsCodeHistory && r.hsCodeHistory.length > 0 && (
                   <span className="basis-full text-xs text-[var(--stone)]">Earlier HS codes: {r.hsCodeHistory.map((h) => h.hsCode).join(", ")}. Tracking is not affected by the change.</span>
                 )}
-                {data.capabilities.canManageTracking && (
+                {r.shared && (
+                  <span className="basis-full text-xs text-[var(--stone)]">Registered on the other shipment of this same cargo. Tracking and evidence are shared.</span>
+                )}
+                {data.capabilities.canManageTracking && !r.shared && (
                   <span className="flex gap-3">
                     <button type="button" className="text-xs font-medium text-[var(--navy)] underline" onClick={() => { setHsFor(r.id); setHsValue(r.hsCode ?? ""); }}>
                       Change HS code

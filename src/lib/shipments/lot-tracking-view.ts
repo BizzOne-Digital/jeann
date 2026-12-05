@@ -10,6 +10,7 @@ import {
 } from "@/lib/integrations/providers/terminal49/provider";
 import { isAnyLiveTrackingConfigured } from "@/lib/integrations/providers/shipping-tracking-registry";
 import { getVisibleTrackingEvents, recordTrackingEvent } from "@/lib/shipments/tracking-service";
+import { trackingGroupLotIds } from "@/lib/shipments/tracking-group";
 import type { ShipmentSnapshot } from "@/lib/tracking/types";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -89,14 +90,16 @@ export async function loadShipmentLotTrackingView(
   const env = getEnv();
   const { TrackingReference } = await import("@/models");
 
+  // The buyer's and the supplier's shipment of the same cargo (linked by staff) share one tracking.
+  const group = await trackingGroupLotIds(lotId);
   const refs = await TrackingReference.find({
-    shipmentLotId: new Types.ObjectId(lotId),
+    shipmentLotId: { $in: group.map((g) => new Types.ObjectId(g)) },
     active: true,
   })
     .sort({ updatedAt: -1 })
     .lean();
 
-  const events = await getVisibleTrackingEvents(lotId, viewerSide);
+  const events = await getVisibleTrackingEvents(group, viewerSide);
 
   const liveEnabled = isAnyLiveTrackingConfigured();
   const primaryRef =
@@ -130,13 +133,16 @@ export async function loadShipmentLotTrackingView(
     },
     references: refs.map((r) => ({
       id: String(r._id),
+      lotId: String(r.shipmentLotId),
+      /** Registered on the other side's shipment of the same cargo. Its company name is never shown to this side. */
+      shared: String(r.shipmentLotId) !== lotId,
       provider: r.provider,
       referenceType: r.referenceType,
       trackingNumber: r.trackingNumber,
       carrier: r.carrier,
       hsCode: r.hsCode,
       hsCodeHistory: (r.hsCodeHistory ?? []).map((h: { hsCode: string; changedAt: Date }) => ({ hsCode: h.hsCode, changedAt: h.changedAt })),
-      companyName: r.companyName,
+      companyName: String(r.shipmentLotId) === lotId || viewerSide === "internal" ? r.companyName : undefined,
       dataSource: r.dataSource,
       lastSynchronizedAt: r.lastSynchronizedAt?.toISOString(),
     })),

@@ -125,14 +125,15 @@ export async function recordTrackingEvent(input: {
 }
 
 export async function getVisibleTrackingEvents(
-  shipmentLotId: string,
+  shipmentLotId: string | string[],
   viewerSide: "internal" | "buyer" | "supplier",
 ) {
   await tryConnectMongo();
   const { ShipmentTrackingEvent } = await import("@/models");
 
+  const ids = (Array.isArray(shipmentLotId) ? shipmentLotId : [shipmentLotId]).map((i) => new Types.ObjectId(i));
   const query: Record<string, unknown> = {
-    shipmentLotId: new Types.ObjectId(shipmentLotId),
+    shipmentLotId: ids.length === 1 ? ids[0] : { $in: ids },
   };
   if (viewerSide === "buyer") query.buyerVisible = true;
   if (viewerSide === "supplier") query.supplierVisible = true;

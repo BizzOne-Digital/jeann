@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { Types } from "mongoose";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import {
   addTrackingReference,
@@ -124,15 +125,27 @@ export async function GET(request: NextRequest) {
     if (company) filter.companyName = new RegExp("^" + escape(company) + "$", "i");
     // Numbers that were replaced when the BL was switched still find the shipment.
     const refs = await TrackingReference.find(filter).limit(20).lean();
+    const { trackingGroupLotIds } = await import("@/lib/shipments/tracking-group");
     const results = [];
     const seenLots = new Set<string>();
+    type VisibleLot = { _id: Types.ObjectId; transactionId: Types.ObjectId; transactionSide?: string; shipmentLotNumber?: string; loadingPort?: string; destinationPort?: string; currentStatus?: string };
+    const viewerUserId = auth.ctx.userId;
+    async function findVisibleLot(lotId: string) {
+      for (const gid of await trackingGroupLotIds(lotId)) {
+        if (seenLots.has(gid)) continue;
+        const candidate = (await ShipmentLot.findById(gid).lean()) as VisibleLot | null;
+        if (!candidate) continue;
+        const side = await resolveShipmentViewerSide(viewerUserId, candidate);
+        if (side) return { lot: candidate, side };
+      }
+      return null;
+    }
     for (const ref of refs) {
-      if (seenLots.has(String(ref.shipmentLotId))) continue;
-      const lot = await ShipmentLot.findById(ref.shipmentLotId).lean();
-      if (!lot) continue;
-      const side = await resolveShipmentViewerSide(auth.ctx.userId, lot);
-      if (!side) continue;
-      seenLots.add(String(ref.shipmentLotId));
+      // The number may be registered on the other side's shipment of the same cargo: find the lot this person can see.
+      const found = await findVisibleLot(String(ref.shipmentLotId));
+      if (!found) continue;
+      const { lot, side } = found;
+      seenLots.add(String(lot._id));
       const q: Record<string, unknown> = { shipmentLotId: lot._id };
       if (side === "buyer") q.buyerVisible = true;
       if (side === "supplier") q.supplierVisible = true;
