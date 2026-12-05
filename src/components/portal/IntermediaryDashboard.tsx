@@ -19,14 +19,15 @@ const ROLES = {
 };
 
 import { AgentDealReplyForm } from "@/components/portal/AgentDealReplyForm";
+import { WORKFLOW_STATUS_LABELS } from "@/lib/transactions/workflow";
 
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
-  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string }> = [];
+  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string; order?: string; progress?: string }> = [];
 
   if (isMongoConfigured()) {
     await tryConnectMongo();
-    const { OrganizationMembership, AgentDeal } = await import("@/models");
+    const { OrganizationMembership, AgentDeal, PurchaseRequest, Transaction } = await import("@/models");
     const membership = await OrganizationMembership.findOne({
       userId: session.userId,
       status: "active",
@@ -38,7 +39,21 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
         .sort({ createdAt: -1 })
         .limit(100)
         .lean();
+      // Once Finekarts turns the deal into an order, the agent follows it here: the order number and the stage only.
+      // Never the supplier, the price build-up, the documents or the buyer account of another party.
+      const requests = await PurchaseRequest.find({ agentDealId: { $in: items.map((d) => d._id) } })
+        .select("agentDealId convertedTransactionId")
+        .lean();
+      const txs = await Transaction.find({ _id: { $in: requests.map((r) => r.convertedTransactionId).filter(Boolean) } })
+        .select("transactionNumber workflowStatus")
+        .lean();
+      const txById = new Map(txs.map((t) => [String(t._id), t]));
+      const orderByDeal = new Map(
+        requests.map((r) => [String(r.agentDealId), r.convertedTransactionId ? txById.get(String(r.convertedTransactionId)) : undefined]),
+      );
       deals = items.map((d) => ({
+        order: orderByDeal.get(String(d._id))?.transactionNumber,
+        progress: orderByDeal.get(String(d._id)) ? WORKFLOW_STATUS_LABELS[orderByDeal.get(String(d._id))!.workflowStatus as keyof typeof WORKFLOW_STATUS_LABELS] : undefined,
         id: String(d._id),
         reference: d.reference,
         buyer: d.buyerCompanyName,
@@ -89,6 +104,11 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
                       <td className="px-4 py-3">{d.type}</td>
                       <td className="px-4 py-3">
                         {STATUS_LABEL[d.status] ?? d.status}
+                        {d.order ? (
+                          <span className="mt-1 block text-xs text-[var(--navy)]">
+                            Order {d.order}{d.progress ? ` · ${d.progress}` : ""}
+                          </span>
+                        ) : null}
                         {d.note ? <span className="mt-1 block whitespace-pre-line text-xs text-[var(--stone)]">Finekarts: {d.note}</span> : null}
                         {d.status === "more_information_required" ? <AgentDealReplyForm kind={kind} dealId={d.id} /> : null}
                       </td>
