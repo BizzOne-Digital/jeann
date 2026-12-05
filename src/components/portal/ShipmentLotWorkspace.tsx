@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ShipmentTrackingPanel } from "@/components/portal/ShipmentTrackingPanel";
+import { ShippingDocumentUpload } from "@/components/portal/ShippingDocumentUpload";
 
 type WorkspaceData = {
   lot: {
@@ -116,6 +117,7 @@ export function ShipmentLotWorkspace({ lotId }: { lotId: string }) {
 
       {tab === "Documents" && (
         <div className="space-y-4">
+          <ShippingDocumentUpload lotId={lotId} canStartTracking={isInternal || data.viewerSide === "supplier"} onDone={() => window.location.reload()} />
           <SectionList
             empty="No checklist requirements."
             items={data.requirements.map((r) => `${r.documentType} — ${r.responsibleParty} — ${r.uploadStatus}`)}

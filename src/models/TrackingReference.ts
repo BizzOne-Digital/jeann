@@ -9,7 +9,11 @@ export interface ITrackingReference {
   carrier?: string;
   /** HS code and company name as printed on the Bill of Lading. */
   hsCode?: string;
+  /** Every earlier HS code of this reference. Tracking follows the number, so a changed HS code never stops it. */
+  hsCodeHistory?: { hsCode: string; changedAt: Date; changedByUserId?: Types.ObjectId; reason?: string }[];
   companyName?: string;
+  /** The Bill of Lading document that started the tracking, when it was started from an upload. */
+  startedFromDocumentId?: Types.ObjectId;
   /** Set when the BL was switched: the number that replaced this one, when and why. The old number stays as history. */
   supersededByReferenceId?: Types.ObjectId;
   supersededAt?: Date;
@@ -36,6 +40,16 @@ const trackingReferenceSchema = new Schema<ITrackingReference>(
     trackingNumber: { type: String, required: true },
     carrier: { type: String },
     hsCode: { type: String, trim: true },
+    hsCodeHistory: [
+      {
+        _id: false,
+        hsCode: { type: String, required: true },
+        changedAt: { type: Date, required: true },
+        changedByUserId: { type: Schema.Types.ObjectId, ref: "User" },
+        reason: { type: String },
+      },
+    ],
+    startedFromDocumentId: { type: Schema.Types.ObjectId, ref: "Document" },
     companyName: { type: String, trim: true },
     supersededByReferenceId: { type: Schema.Types.ObjectId, ref: "TrackingReference" },
     supersededAt: { type: Date },

@@ -6,6 +6,7 @@ type TrackingView = {
   provider: string;
   providers?: { terminal49: boolean; easypost: boolean };
   liveEnabled: boolean;
+  trackingActive?: boolean;
   capabilities: { canRefresh: boolean; canManageTracking: boolean };
   references: Array<{
     id: string;
@@ -15,6 +16,7 @@ type TrackingView = {
     carrier?: string;
     lastSynchronizedAt?: string;
     hsCode?: string;
+    hsCodeHistory?: Array<{ hsCode: string; changedAt: string }>;
     companyName?: string;
   }>;
   snapshot: {
@@ -68,6 +70,8 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [switchFor, setSwitchFor] = useState<string | null>(null);
+  const [hsFor, setHsFor] = useState<string | null>(null);
+  const [hsValue, setHsValue] = useState("");
   const [sw, setSw] = useState({ trackingNumber: "", hsCode: "", reason: "" });
   const [form, setForm] = useState({
     integration: "terminal49" as "terminal49" | "easypost" | "manual",
@@ -242,6 +246,28 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
     }
   }
 
+  async function handleHs(e: React.FormEvent) {
+    e.preventDefault();
+    if (!hsFor) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/shipments/lots/${lotId}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_hs_code", referenceId: hsFor, hsCode: hsValue.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Could not change the HS code");
+      setHsFor(null);
+      setHsValue("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not change the HS code");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   if (loading && !data) {
     return <p className="text-sm text-[var(--stone)]">Loading shipment tracking…</p>;
   }
@@ -274,6 +300,12 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
           </button>
         )}
       </div>
+
+      {data.trackingActive === false && (
+        <p className="rounded border border-[var(--line)] bg-white p-3 text-sm text-[var(--stone)]">
+          Tracking becomes active for this shipment when the Bill of Lading is issued by the supplier or the logistics company and uploaded with its number (Documents tab). Until then only recorded milestones appear here.
+        </p>
+      )}
 
       {data.capabilities.canManageTracking && (
         <div className="rounded border border-[var(--line)] bg-[var(--sand)]/30 p-3">
@@ -439,15 +471,34 @@ export function ShipmentTrackingPanel({ lotId }: { lotId: string }) {
                     ? ` · synced ${new Date(r.lastSynchronizedAt).toLocaleString()}`
                     : ""}
                 </span>
+                {r.hsCodeHistory && r.hsCodeHistory.length > 0 && (
+                  <span className="basis-full text-xs text-[var(--stone)]">Earlier HS codes: {r.hsCodeHistory.map((h) => h.hsCode).join(", ")}. Tracking is not affected by the change.</span>
+                )}
                 {data.capabilities.canManageTracking && (
-                  <button type="button" className="text-xs font-medium text-[var(--navy)] underline" onClick={() => setSwitchFor(r.id)}>
-                    BL switched
-                  </button>
+                  <span className="flex gap-3">
+                    <button type="button" className="text-xs font-medium text-[var(--navy)] underline" onClick={() => { setHsFor(r.id); setHsValue(r.hsCode ?? ""); }}>
+                      Change HS code
+                    </button>
+                    <button type="button" className="text-xs font-medium text-[var(--navy)] underline" onClick={() => setSwitchFor(r.id)}>
+                      BL switched
+                    </button>
+                  </span>
                 )}
               </li>
             ))}
           </ul>
         </div>
+      )}
+
+      {data.capabilities.canManageTracking && hsFor && (
+        <form onSubmit={handleHs} className="flex flex-wrap items-end gap-2 rounded border border-[var(--line)] bg-white p-3 text-sm">
+          <label className="grow">
+            <span className="text-[var(--stone)]">New HS code (the tracking number stays the same, so tracking continues)</span>
+            <input required className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5" value={hsValue} onChange={(ev) => setHsValue(ev.target.value)} />
+          </label>
+          <button type="submit" disabled={syncing} className="rounded bg-[var(--navy)] px-3 py-1.5 text-white">Save</button>
+          <button type="button" className="text-[var(--stone)]" onClick={() => setHsFor(null)}>Cancel</button>
+        </form>
       )}
 
       {data.capabilities.canManageTracking && switchFor && (

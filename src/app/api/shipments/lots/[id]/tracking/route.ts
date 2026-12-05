@@ -8,7 +8,7 @@ import {
   loadShipmentLotTrackingView,
   syncShipmentLotLiveTracking,
 } from "@/lib/shipments/lot-tracking-view";
-import { addTrackingReference, recordTrackingEvent, replaceTrackingReference } from "@/lib/shipments/tracking-service";
+import { addTrackingReference, recordTrackingEvent, replaceTrackingReference, updateTrackingHsCode } from "@/lib/shipments/tracking-service";
 import { recordTrackingCheck } from "@/lib/shipments/tracking-evidence";
 
 export const runtime = "nodejs";
@@ -93,6 +93,12 @@ const postSchema = z.discriminatedUnion("action", [
     reason: z.string().min(1),
   }),
   z.object({
+    action: z.literal("update_hs_code"),
+    referenceId: z.string().min(1),
+    hsCode: z.string().min(1),
+    reason: z.string().optional(),
+  }),
+  z.object({
     action: z.literal("add_reference"),
     provider: z.string(),
     referenceType: z.string(),
@@ -151,6 +157,18 @@ export async function POST(request: NextRequest, { params }: Params) {
         actorUserId: auth.ctx.userId,
       });
       return NextResponse.json({ id: String(evt._id) });
+    }
+
+    if (body.action === "update_hs_code") {
+      if (!auth.ctx.isInternal) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      const ref = await updateTrackingHsCode({
+        shipmentLotId: id,
+        referenceId: body.referenceId,
+        hsCode: body.hsCode,
+        reason: body.reason,
+        actorUserId: auth.ctx.userId,
+      });
+      return NextResponse.json({ id: String(ref._id), hsCode: ref.hsCode });
     }
 
     if (body.action === "replace_reference") {

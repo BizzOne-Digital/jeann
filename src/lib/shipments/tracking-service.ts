@@ -207,3 +207,71 @@ export async function replaceTrackingReference(input: {
   });
   return fresh;
 }
+
+/**
+ * The HS code on the BL changed. The number stays the same, so tracking carries on without a break,
+ * and the earlier code is kept so the shipment can still be found with it.
+ */
+export async function updateTrackingHsCode(input: {
+  shipmentLotId: string;
+  referenceId: string;
+  hsCode: string;
+  reason?: string;
+  actorUserId: string;
+}) {
+  await tryConnectMongo();
+  const { TrackingReference } = await import("@/models");
+  const ref = await TrackingReference.findOne({ _id: input.referenceId, shipmentLotId: new Types.ObjectId(input.shipmentLotId) });
+  if (!ref) throw new Error("reference_not_found");
+  const next = input.hsCode.trim();
+  if (ref.hsCode && ref.hsCode !== next) {
+    ref.hsCodeHistory = [
+      ...(ref.hsCodeHistory ?? []),
+      { hsCode: ref.hsCode, changedAt: new Date(), changedByUserId: new Types.ObjectId(input.actorUserId), reason: input.reason },
+    ];
+  }
+  ref.hsCode = next;
+  await ref.save();
+  await writeAuditEvent({
+    action: "tracking.hs_code_changed",
+    targetType: "tracking_reference",
+    targetId: String(ref._id),
+    actorUserId: input.actorUserId,
+    result: "success",
+    metadata: { reason: input.reason },
+  });
+  return ref;
+}
+
+/**
+ * The Bill of Lading was issued (by the supplier or the logistics company) and uploaded with its number:
+ * tracking starts for this shipment, and so for this transaction. If the number is already tracked nothing is added.
+ */
+export async function startTrackingFromBill(input: {
+  shipmentLotId: string;
+  blNumber: string;
+  hsCode?: string;
+  companyName?: string;
+  documentId: string;
+  actorUserId: string;
+}) {
+  await tryConnectMongo();
+  const { TrackingReference } = await import("@/models");
+  const number = input.blNumber.trim();
+  const existing = await TrackingReference.findOne({ shipmentLotId: new Types.ObjectId(input.shipmentLotId), trackingNumber: number, active: true }).lean();
+  if (existing) return { started: false as const };
+  const { isTerminal49Configured } = await import("@/lib/integrations/providers/terminal49/client");
+  const provider = isTerminal49Configured() ? "terminal49" : "manual";
+  const ref = await addTrackingReference({
+    shipmentLotId: input.shipmentLotId,
+    provider,
+    referenceType: "bill_of_lading",
+    trackingNumber: number,
+    hsCode: input.hsCode?.trim() || undefined,
+    companyName: input.companyName?.trim() || undefined,
+    dataSource: provider === "manual" ? "manual" : "terminal49",
+    actorUserId: input.actorUserId,
+  });
+  await TrackingReference.updateOne({ _id: ref._id }, { $set: { startedFromDocumentId: new Types.ObjectId(input.documentId) } });
+  return { started: true as const, referenceId: String(ref._id) };
+}

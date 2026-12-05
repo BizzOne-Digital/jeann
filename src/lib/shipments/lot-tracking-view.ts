@@ -120,6 +120,8 @@ export async function loadShipmentLotTrackingView(
 
   return {
     provider: env.SHIPMENT_TRACKING_PROVIDER,
+    /** Tracking is active once the Bill of Lading is issued and its number is registered. */
+    trackingActive: refs.length > 0,
     providers,
     liveEnabled,
     capabilities: {
@@ -133,6 +135,7 @@ export async function loadShipmentLotTrackingView(
       trackingNumber: r.trackingNumber,
       carrier: r.carrier,
       hsCode: r.hsCode,
+      hsCodeHistory: (r.hsCodeHistory ?? []).map((h: { hsCode: string; changedAt: Date }) => ({ hsCode: h.hsCode, changedAt: h.changedAt })),
       companyName: r.companyName,
       dataSource: r.dataSource,
       lastSynchronizedAt: r.lastSynchronizedAt?.toISOString(),

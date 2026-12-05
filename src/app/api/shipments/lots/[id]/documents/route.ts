@@ -56,6 +56,9 @@ export async function POST(request: NextRequest, { params }: Params) {
           buyerVisible: z.coerce.boolean().optional(),
           supplierVisible: z.coerce.boolean().optional(),
           bankingVisible: z.coerce.boolean().optional(),
+          blNumber: z.string().optional(),
+          hsCode: z.string().optional(),
+          blCompanyName: z.string().optional(),
         })
         .parse({
           organizationId: form.get("organizationId"),
@@ -66,6 +69,9 @@ export async function POST(request: NextRequest, { params }: Params) {
           buyerVisible: form.get("buyerVisible") ?? undefined,
           supplierVisible: form.get("supplierVisible") ?? undefined,
           bankingVisible: form.get("bankingVisible") ?? undefined,
+          blNumber: form.get("blNumber") ?? undefined,
+          hsCode: form.get("hsCode") ?? undefined,
+          blCompanyName: form.get("blCompanyName") ?? undefined,
         });
 
       // The transaction and the owner come from the shipment itself, never from the form.
@@ -97,10 +103,27 @@ export async function POST(request: NextRequest, { params }: Params) {
         bankingVisible: meta.bankingVisible,
       });
 
+      // The Bill of Lading is issued: with its number, tracking starts for this shipment.
+      let trackingStarted = false;
+      // Only the supplier side or staff can issue the BL that starts tracking; a buyer upload never does.
+      if (meta.shippingDocumentType === "ocean_bill_of_lading" && meta.blNumber?.trim() && (auth.ctx.isInternal || lot.transactionSide === "supplier_purchase")) {
+        const { startTrackingFromBill } = await import("@/lib/shipments/tracking-service");
+        const started = await startTrackingFromBill({
+          shipmentLotId: String(lot._id),
+          blNumber: meta.blNumber,
+          hsCode: meta.hsCode,
+          companyName: meta.blCompanyName,
+          documentId: String(result.document._id),
+          actorUserId: authWrite.ctx.userId,
+        });
+        trackingStarted = started.started;
+      }
+
       return NextResponse.json({
         documentId: String(result.document._id),
         versionId: String(result.version._id),
         version: result.version.version,
+        trackingStarted,
       });
     }
 

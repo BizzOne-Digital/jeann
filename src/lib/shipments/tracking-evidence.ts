@@ -41,20 +41,21 @@ export async function recordTrackingCheck(input: {
   const { TrackingCheck, ShipmentLot, TrackingReference } = await import("@/models");
   const lotObjectId = new Types.ObjectId(input.lotId);
 
+  const lot = await ShipmentLot.findById(lotObjectId).select("transactionId").lean();
+  const ref = input.view.references[0];
+  const refDoc = ref ? await TrackingReference.findOne({ shipmentLotId: lotObjectId, trackingNumber: ref.trackingNumber, active: true }).select("hsCode").lean() : null;
+  // Opening again within 15 minutes adds nothing, unless the number or the HS code changed in between.
   if (input.trigger === "opened") {
     const recent = await TrackingCheck.findOne({
       shipmentLotId: lotObjectId,
       checkedByUserId: new Types.ObjectId(input.userId),
       checkedAt: { $gt: new Date(Date.now() - RECENT_MS) },
     })
-      .select("_id")
+      .sort({ checkedAt: -1 })
+      .select("trackingNumber hsCode")
       .lean();
-    if (recent) return null;
+    if (recent && (recent.trackingNumber ?? undefined) === ref?.trackingNumber && (recent.hsCode ?? undefined) === (refDoc?.hsCode ?? undefined)) return null;
   }
-
-  const lot = await ShipmentLot.findById(lotObjectId).select("transactionId").lean();
-  const ref = input.view.references[0];
-  const refDoc = ref ? await TrackingReference.findOne({ shipmentLotId: lotObjectId, trackingNumber: ref.trackingNumber, active: true }).select("hsCode").lean() : null;
   const events = [...input.view.events].sort((a, b) => +new Date(b.eventTimestamp) - +new Date(a.eventTimestamp));
   const lastEvent = events[0];
   const milestones = input.view.snapshot?.milestones ?? [];

@@ -119,16 +119,20 @@ export async function GET(request: NextRequest) {
     const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const filter: Record<string, unknown> = {};
     if (trackingNumber) filter.trackingNumber = trackingNumber;
-    if (hsCode) filter.hsCode = hsCode;
+    // An earlier HS code finds the shipment as well as the current one.
+    if (hsCode) filter.$or = [{ hsCode }, { "hsCodeHistory.hsCode": hsCode }];
     if (company) filter.companyName = new RegExp("^" + escape(company) + "$", "i");
     // Numbers that were replaced when the BL was switched still find the shipment.
     const refs = await TrackingReference.find(filter).limit(20).lean();
     const results = [];
+    const seenLots = new Set<string>();
     for (const ref of refs) {
+      if (seenLots.has(String(ref.shipmentLotId))) continue;
       const lot = await ShipmentLot.findById(ref.shipmentLotId).lean();
       if (!lot) continue;
       const side = await resolveShipmentViewerSide(auth.ctx.userId, lot);
       if (!side) continue;
+      seenLots.add(String(ref.shipmentLotId));
       const q: Record<string, unknown> = { shipmentLotId: lot._id };
       if (side === "buyer") q.buyerVisible = true;
       if (side === "supplier") q.supplierVisible = true;
