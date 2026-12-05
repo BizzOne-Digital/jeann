@@ -9,15 +9,24 @@ function countryCode(value: string | undefined): string {
 }
 
 /**
- * Finds the end buyer a agent or broker named, or creates it as a new buyer account waiting for verification
+ * The end buyer an agent or broker named becomes a buyer account waiting for verification
  * (client, 2026-12-02: "Yes they could"). The account has no login yet: Finekarts verifies it, and the buyer registers later.
+ *
+ * Isolation: the request is never put into an account that belongs to somebody else. A buyer that is already registered
+ * (or was started by another agent or broker) never receives an intermediary's request in its own portal. The intermediary
+ * gets its own waiting account, and Finekarts sees the possible duplicate and decides about merging.
  */
 export async function findOrCreatePendingBuyerOrganization(input: { legalName: string; country?: string; createdByUserId?: string }) {
   const { Organization } = await import("@/models");
   const normalized = normalizeCompanyName(input.legalName) || "buyer";
-  const existing = await Organization.findOne({ type: "buyer", normalizedLegalName: normalized, deletedAt: null });
-  if (existing) return { organization: existing, created: false };
+  const sameName = await Organization.find({ type: "buyer", normalizedLegalName: normalized, deletedAt: null }).limit(20);
+  const mine = sameName.find(
+    (o: { status?: string; onboardingStatus?: string; createdByUserId?: unknown }) =>
+      o.status === "pending" && o.onboardingStatus === "invited" && input.createdByUserId && String(o.createdByUserId ?? "") === String(input.createdByUserId),
+  );
+  if (mine) return { organization: mine, created: false };
   const organization = await Organization.create({
+    duplicateReviewFlag: sameName.length > 0,
     type: "buyer",
     legalName: input.legalName,
     normalizedLegalName: normalized,
@@ -56,6 +65,7 @@ export async function openRequestFromIntermediaryDeal(deal: DealLike) {
   const { organization, created } = await findOrCreatePendingBuyerOrganization({
     legalName: deal.buyerCompanyName,
     country: deal.buyerCountry,
+    createdByUserId: String(deal.submittedByUserId),
   });
   // The supplier the broker introduced stays on the broker's own submission and is shown to managers only.
   // It must never be written into the request: the buyer reads that.
