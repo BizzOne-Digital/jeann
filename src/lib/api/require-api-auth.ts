@@ -96,6 +96,10 @@ export function handleApiError(error: unknown): NextResponse {
     const status = (error as Error & { status?: number }).status ?? 409;
     return NextResponse.json({ error: error.message }, { status });
   }
+  // A malformed id in the URL (not a 24 character id) is "not found", never a server error.
+  if (error instanceof Error && (error.name === "CastError" || error.name === "BSONError" || /24 character hex string/.test(error.message))) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
   if (error instanceof Error) {
     const known: Record<string, [string, number]> = {
       version_not_submitted: ["Only a submitted version can be reviewed.", 409],
