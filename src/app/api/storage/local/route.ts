@@ -6,6 +6,7 @@ import { writeAuditEvent } from "@/lib/audit/log";
 import { auditRequestMeta } from "@/lib/api/request-meta";
 import { assertOrganizationMembershipScope } from "@/lib/onboarding/duplicate-org";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
+import { agentActsForOrganization } from "@/lib/portal/agent-orders";
 
 export const runtime = "nodejs";
 
@@ -65,12 +66,11 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "File not found." }, { status: 404 });
       }
       if (!auth.ctx.isInternal) {
-        allowed =
-          (await assertOrganizationMembershipScope(
-            auth.ctx.userId,
-            String(parent.organizationId),
-          )) &&
-          (!parent.internalOnly || parent.buyerVisible);
+        // The agent of a deal also reads the documents of that deal's order (never an order of anyone else).
+        const isMember =
+          (await assertOrganizationMembershipScope(auth.ctx.userId, String(parent.organizationId))) ||
+          (await agentActsForOrganization(auth.ctx.userId, String(parent.organizationId)));
+        allowed = isMember && (!parent.internalOnly || parent.buyerVisible);
       }
       const meta = auditRequestMeta(request);
       await writeAuditEvent({

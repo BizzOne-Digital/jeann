@@ -23,7 +23,7 @@ import { WORKFLOW_STATUS_LABELS } from "@/lib/transactions/workflow";
 
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
-  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string; order?: string; progress?: string }> = [];
+  let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string; order?: string; orderId?: string; progress?: string }> = [];
 
   if (isMongoConfigured()) {
     await tryConnectMongo();
@@ -53,6 +53,7 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
       );
       deals = items.map((d) => ({
         order: orderByDeal.get(String(d._id))?.transactionNumber,
+        orderId: orderByDeal.get(String(d._id)) ? String(orderByDeal.get(String(d._id))!._id) : undefined,
         progress: orderByDeal.get(String(d._id)) ? WORKFLOW_STATUS_LABELS[orderByDeal.get(String(d._id))!.workflowStatus as keyof typeof WORKFLOW_STATUS_LABELS] : undefined,
         id: String(d._id),
         reference: d.reference,
@@ -107,6 +108,9 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
                         {d.order ? (
                           <span className="mt-1 block text-xs text-[var(--navy)]">
                             Order {d.order}{d.progress ? ` · ${d.progress}` : ""}
+                            {kind === "agent" && d.orderId ? (
+                              <> · <a className="underline" href={`/portal/agent/orders/${d.orderId}`}>Open order</a></>
+                            ) : null}
                           </span>
                         ) : null}
                         {d.note ? <span className="mt-1 block whitespace-pre-line text-xs text-[var(--stone)]">Finekarts: {d.note}</span> : null}
