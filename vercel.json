@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/jobs/psa-reminders", "schedule": "0 * * * *" }]
+}

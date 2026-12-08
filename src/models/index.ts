@@ -140,3 +140,4 @@ export * from "./ReleaseRecord";
 export * from "./StoredUpload";
 export * from "./KybValidationRecord";
 export * from "./CompanySignature";
+export * from "./PsaReminder";

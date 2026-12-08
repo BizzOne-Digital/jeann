@@ -810,6 +810,11 @@ export async function sendDocumentToBuyer(input: {
 
   const sentDoc = await Document.findById(input.documentId).select("transactionId documentType").lean();
   if (sentDoc?.transactionId) {
+    // The PSA went to the buyer or to the supplier: the 24 hour reminder and the 48 hour deadline start now.
+    if (sentDoc.documentType === "spa") {
+      const { startPsaReminder } = await import("@/lib/transactions/psa-reminders");
+      await startPsaReminder({ documentId: input.documentId, transactionId: String(sentDoc.transactionId) });
+    }
     await advanceForDocumentEvent({
       transactionId: String(sentDoc.transactionId),
       documentType: sentDoc.documentType,
