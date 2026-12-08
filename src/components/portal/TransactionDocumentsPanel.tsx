@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { ProcedureAcceptance } from "@/components/portal/ProcedureAcceptance";
 
 type Doc = {
   id: string;
@@ -132,6 +133,9 @@ export function TransactionDocumentsPanel({
 
   return (
     <section className="rounded-lg border border-[var(--line)] bg-white p-5">
+      {mode === "buyer" && !isStaff ? (
+        <ProcedureAcceptance transactionId={transactionId} hasIcpo={documents.some((d) => d.documentType === "icpo")} onAccepted={onUploaded} />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-[var(--navy)]">Documents</h2>
         {documents.length > 0 ? (

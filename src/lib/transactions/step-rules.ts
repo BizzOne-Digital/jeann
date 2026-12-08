@@ -15,7 +15,8 @@ const STAFF_AUTHORED: Record<DocStepSide, string[]> = {
 
 /** Types the external party (buyer or supplier) may upload without staff. */
 const EXTERNAL_UPLOAD: Record<DocStepSide, string[]> = {
-  buyer: ["icpo", "passport_copy", "loi", "rwa", "fis", "cis", "letter_of_credit", "other"],
+  // contract_amendment: the buyer may ask for an amendment before signing the PSA.
+  buyer: ["icpo", "passport_copy", "loi", "rwa", "fis", "cis", "letter_of_credit", "contract_amendment", "other"],
   supplier: ["sco", "fco", "spa", "proposed_lc_wording", "proforma_invoice", "passport_copy", "loi", "other"],
 };
 

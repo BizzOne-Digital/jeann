@@ -50,6 +50,7 @@ export async function GET(
         status: tx.status,
         currentStepKey: tx.currentStepKey,
         buyerVisibleNotes: tx.buyerVisibleNotes,
+        procedureAcceptedAt: tx.procedureAcceptedAt ?? null,
         lcDeadlineHours: resolveLcDeadline(tx).hours,
         lcDeadlineBusinessHours: resolveLcDeadline(tx).business,
         submittedAt: tx.submittedAt,

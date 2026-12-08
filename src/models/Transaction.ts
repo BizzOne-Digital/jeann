@@ -88,6 +88,9 @@ export interface ITransaction {
   closedAt?: Date;
   holdReason?: string;
   cancellationReason?: string;
+  /** The ICPO is irrevocable: the buyer first accepts, in writing, the steps and deadlines of the SCO/FCO. */
+  procedureAcceptedAt?: Date;
+  procedureAcceptedByUserId?: Types.ObjectId;
   offerSkipped?: boolean;
   offerSkipReason?: string;
   offerSkipApprovedByUserId?: Types.ObjectId;
@@ -198,6 +201,8 @@ const transactionSchema = new Schema<ITransaction>(
     closedAt: { type: Date },
     holdReason: { type: String },
     cancellationReason: { type: String },
+    procedureAcceptedAt: { type: Date },
+    procedureAcceptedByUserId: { type: Schema.Types.ObjectId, ref: "User" },
     offerSkipped: { type: Boolean, default: false },
     offerSkipReason: { type: String },
     offerSkipApprovedByUserId: { type: Schema.Types.ObjectId, ref: "User" },

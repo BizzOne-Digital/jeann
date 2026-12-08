@@ -58,6 +58,23 @@ export async function assertTransactionUnlocked(transactionId: unknown) {
 }
 
 /** Throws StepRuleError when the document action is not allowed at the current step. */
+/**
+ * The ICPO is irrevocable. A buyer who is not willing to complete each step as set out in the SCO or FCO must not
+ * issue one, so the buyer accepts the procedure and its deadlines first. A transaction that already holds an ICPO
+ * from before this rule is not affected.
+ */
+async function assertProcedureAcceptedBeforeIcpo(tx: { _id: unknown; side?: string }, documentType: string) {
+  if (documentType !== "icpo" || (tx.side ?? "buyer") !== "buyer") return;
+  const { Transaction, Document } = await import("@/models");
+  const row = await Transaction.findById(tx._id).select("procedureAcceptedAt").lean();
+  if (row?.procedureAcceptedAt) return;
+  if (await Document.exists({ transactionId: tx._id, documentType: "icpo", deletedAt: null })) return;
+  throw new StepRuleError(
+    "The ICPO is irrevocable. Before it is issued, the buyer must accept the steps and deadlines of the SCO or FCO.",
+    409,
+  );
+}
+
 export async function assertDocumentAllowed(input: {
   tx: { _id: unknown; side?: string; transactionType?: string };
   isInternal: boolean;
@@ -65,6 +82,7 @@ export async function assertDocumentAllowed(input: {
   action: "upload" | "create" | "send";
 }) {
   await assertTransactionUnlocked(input.tx._id);
+  await assertProcedureAcceptedBeforeIcpo(input.tx, input.documentType);
   const steps = await loadStepDefs(input.tx._id);
   const msg = checkDocumentAction({
     side: sideOf(input.tx),

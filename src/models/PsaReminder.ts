@@ -14,6 +14,8 @@ export interface IPsaReminder {
   reminderSentAt?: Date;
   overdueNoticeSentAt?: Date;
   completedAt?: Date;
+  /** An amendment was requested before signing: the clock stops until the amended PSA is sent again. */
+  pausedAt?: Date;
   /** Which party holds the PSA: the buyer (stage 1) or the supplier (stage 2). */
   party?: "buyer" | "supplier";
   /** Who the reminder went to: the agent of the deal, or the buyer's own users. */
@@ -33,6 +35,7 @@ const schema = new Schema<IPsaReminder>(
     reminderSentAt: { type: Date },
     overdueNoticeSentAt: { type: Date },
     completedAt: { type: Date },
+    pausedAt: { type: Date },
     party: { type: String, enum: ["buyer", "supplier"] },
     sentTo: { type: String, enum: ["agent", "buyer", "supplier"] },
     noRecipient: { type: Boolean },

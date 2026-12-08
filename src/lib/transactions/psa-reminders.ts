@@ -7,11 +7,33 @@ export const PSA_REMINDER_AFTER_HOURS = 24;
 export const PSA_DEADLINE_HOURS = 48;
 const HOUR = 60 * 60 * 1000;
 
+/** The buyer asked for an amendment before signing: stop the clock until the amended PSA is sent. */
+export async function pausePsaReminder(transactionId: string, now = new Date()) {
+  await tryConnectMongo();
+  const { PsaReminder } = await import("@/models");
+  await PsaReminder.updateMany(
+    { transactionId: new Types.ObjectId(transactionId), completedAt: { $exists: false }, pausedAt: { $exists: false } },
+    { $set: { pausedAt: now } },
+  );
+}
+
 /** Called when the PSA is sent to the buyer: the 24 hour reminder and the 48 hour deadline start here. */
 export async function startPsaReminder(input: { documentId: string; transactionId: string; party?: "buyer" | "supplier"; issuedAt?: Date }) {
   await tryConnectMongo();
   const { PsaReminder } = await import("@/models");
   const issuedAt = input.issuedAt ?? new Date();
+  // An amended PSA sent after a pause starts a fresh 48 hour window.
+  await PsaReminder.updateOne(
+    { documentId: new Types.ObjectId(input.documentId), pausedAt: { $exists: true } },
+    {
+      $set: {
+        issuedAt,
+        remindAt: new Date(issuedAt.getTime() + PSA_REMINDER_AFTER_HOURS * HOUR),
+        dueAt: new Date(issuedAt.getTime() + PSA_DEADLINE_HOURS * HOUR),
+      },
+      $unset: { pausedAt: "", reminderSentAt: "", overdueNoticeSentAt: "", noRecipient: "", sentTo: "" },
+    },
+  );
   await PsaReminder.updateOne(
     { documentId: new Types.ObjectId(input.documentId) },
     {
@@ -86,7 +108,7 @@ async function recipientsFor(
 export async function runPsaReminders(now = new Date()) {
   await tryConnectMongo();
   const { PsaReminder, SignatureRecord, Transaction, User } = await import("@/models");
-  const open = await PsaReminder.find({ completedAt: { $exists: false } }).lean();
+  const open = await PsaReminder.find({ completedAt: { $exists: false }, pausedAt: { $exists: false } }).lean();
   const result = { completed: 0, reminded: 0, overdue: 0, checked: open.length };
   const base = getEnv().APP_URL.replace(/\/$/, "");
 

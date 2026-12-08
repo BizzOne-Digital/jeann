@@ -1032,6 +1032,11 @@ export async function uploadTransactionDocument(input: {
     if (!input.title.includes(orderNo)) input.title = orderNo + " | " + input.title;
     if (!input.filename.startsWith(orderNo)) input.filename = orderNo + "_" + input.filename;
   }
+  if (input.documentType === "contract_amendment") {
+    // An amendment asked for before signing stops the PSA clock until the amended PSA goes out again.
+    const { pausePsaReminder } = await import("@/lib/transactions/psa-reminders");
+    await pausePsaReminder(input.transactionId);
+  }
   const doc = await createTradeDocument({
     transactionId: input.transactionId,
     organizationId: input.organizationId,
