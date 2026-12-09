@@ -16,4 +16,6 @@ export function tradeProcedureLines(): string[] {
  */
 export const AMENDMENTS_AND_FEES_TEXT =
   "The buyer may request an amendment, including after the PSA is signed, where it is within the power of Finekarts to make it. " +
-  "Once the PSA process has reached the bank, every amendment is at the buyer's cost.";
+  "Once the PSA process has reached the bank, every amendment is at the buyer's cost. " +
+  "If the buyer submits a Letter of Credit that does not match the PSA, an amendment fee set by the bank applies and is added to the total cost of the amended PSA. " +
+  "If the Letter of Credit matches the PSA, no amendment fee is due.";
