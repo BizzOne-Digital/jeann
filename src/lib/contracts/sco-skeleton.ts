@@ -5,7 +5,7 @@
  * Schedule A) come from the product record, so they follow the product and stay bank-compliant.
  * Admin can edit, add or remove sections in the skeleton editor.
  */
-import { tradeProcedureLines } from "@/lib/contracts/trade-procedure";
+import { AMENDMENTS_AND_FEES_TEXT, tradeProcedureLines } from "@/lib/contracts/trade-procedure";
 
 export type SkeletonBlock = { type: string; content: string };
 
@@ -154,6 +154,7 @@ export const SCO_SKELETON_BLOCKS: SkeletonBlock[] = [
     type: "paragraph",
     content: [
       ...tradeProcedureLines(),
+      row("Amendments & Fees", AMENDMENTS_AND_FEES_TEXT),
       row(
         "Allocation & Validity",
         "Product allocation is subject to production capacity on a First-Come, First-Served (FCFS) basis. Quoted pricing becomes contractually binding upon SPA execution and receipt of an operative SWIFT MT700.",

@@ -20,9 +20,6 @@ type StepView = { key: string; title: string; status: string };
 
 const NON_QUALIFYING = ["changes_requested", "superseded", "archived"];
 
-export const AMENDMENT_WARNING =
-  "If you request an amendment, an amendment fee set by the bank will apply and will be added to the total cost of the amended PSA. By continuing you agree to this.";
-
 export function lcDeadlineWarning(hours: number, business = false): string {
   return (
     "Important: as stated in the PSA, once the PSA is signed and the Proforma Invoice has been issued to you, you have " +
@@ -237,7 +234,6 @@ export function BuyerProcessPanel({
           ))}
         </ol>
         {step !== "psa" ? <Notice tone="warn">{lcDeadlineWarning(lcHours, lcBusiness)}</Notice> : null}
-      {step === "psa" || step === "banking" ? <Notice tone="warn">{AMENDMENT_WARNING}</Notice> : null}
         <Notice tone="info">
           This step opens once your ICPO or LOI has been reviewed and Finekarts has opened your
           transaction.{" "}
@@ -268,7 +264,6 @@ export function BuyerProcessPanel({
       </ol>
 
       {step !== "psa" ? <Notice tone="warn">{lcDeadlineWarning(lcHours, lcBusiness)}</Notice> : null}
-      {step === "psa" || step === "banking" ? <Notice tone="warn">{AMENDMENT_WARNING}</Notice> : null}
 
       {documents.length > 0 && transactionId ? (
         <p className="text-sm text-[var(--stone)]">

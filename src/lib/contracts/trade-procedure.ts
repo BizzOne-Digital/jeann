@@ -8,3 +8,12 @@ import { BUYER_WORKFLOW_STEPS } from "@/lib/workflows/transitions";
 export function tradeProcedureLines(): string[] {
   return BUYER_WORKFLOW_STEPS.map((s) => s.order + ". " + s.title + ".");
 }
+
+/**
+ * Where amendment fees are stated: in the SCO and the FCO, and not on the portal screens. An amendment can be made even
+ * after the PSA is signed when it is within Finekarts' power. Once the PSA process has reached the bank, every
+ * amendment is at the buyer's cost.
+ */
+export const AMENDMENTS_AND_FEES_TEXT =
+  "The buyer may request an amendment, including after the PSA is signed, where it is within the power of Finekarts to make it. " +
+  "Once the PSA process has reached the bank, every amendment is at the buyer's cost.";

@@ -1,6 +1,6 @@
 import { contractFlow, templateKeyFor, type ContractSide } from "@/lib/contracts/contract-flow";
 import { SCO_SKELETON_BLOCKS } from "@/lib/contracts/sco-skeleton";
-import { tradeProcedureLines } from "@/lib/contracts/trade-procedure";
+import { AMENDMENTS_AND_FEES_TEXT, tradeProcedureLines } from "@/lib/contracts/trade-procedure";
 import { ICPO_SKELETON_BLOCKS } from "@/lib/contracts/icpo-skeleton";
 import { PSA_SKELETON_BLOCKS } from "@/lib/contracts/psa-skeleton";
 import { LC_WORDING_SKELETON_BLOCKS } from "@/lib/contracts/lc-wording-skeleton";
@@ -45,6 +45,7 @@ const BODIES: Record<string, Block[]> = {
     P("Acceptance by ICPO or signed contract is the basis for the sales and purchase agreement."),
     H("Trade procedure (the workflow of this transaction)"),
     P(tradeProcedureLines().join("\n")),
+    P("Amendments and fees: " + AMENDMENTS_AND_FEES_TEXT),
   ],
   loi: [
     H("Letter of Intent"),
