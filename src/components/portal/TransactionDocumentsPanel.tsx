@@ -171,6 +171,11 @@ export function TransactionDocumentsPanel({
                     Sign and return
                   </button>
                 ) : null}
+                {mode === "buyer" && !isStaff && d.documentType && ["sco", "fco", "icpo", "spa", "proposed_lc_wording", "proforma_invoice"].includes(d.documentType) ? (
+                  <a className="btn text-xs" href={`/portal/buyer/forms/${transactionId}/${d.id}`}>
+                    Read and fill
+                  </a>
+                ) : null}
                 <button type="button" className="btn text-xs" onClick={() => download(d.id)}>
                   Download
                 </button>
