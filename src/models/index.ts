@@ -141,3 +141,4 @@ export * from "./StoredUpload";
 export * from "./KybValidationRecord";
 export * from "./CompanySignature";
 export * from "./PsaReminder";
+export * from "./EndBuyerLink";

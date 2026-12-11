@@ -17,7 +17,8 @@ type FormView = {
  * Read the whole document, fill only the red parts that are yours, preview it, and submit. The black text cannot be
  * changed here. Anything missing is named in the message before anything is sent.
  */
-export function AccountDocumentForm({ apiUrl, backHref }: { apiUrl: string; backHref: string }) {
+export function AccountDocumentForm({ apiUrl, backHref, submittedMessage, authorizationNotice }: { apiUrl: string; backHref?: string; submittedMessage?: string; authorizationNotice?: string }) {
+  const [authorized, setAuthorized] = useState(false);
   const [view, setView] = useState<FormView | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -40,7 +41,7 @@ export function AccountDocumentForm({ apiUrl, backHref }: { apiUrl: string; back
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, values }),
+      body: JSON.stringify({ action, values, ...(authorizationNotice ? { authorized } : {}) }),
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
@@ -50,7 +51,7 @@ export function AccountDocumentForm({ apiUrl, backHref }: { apiUrl: string; back
       setHighlight(((j.missing as Field[] | undefined) ?? []).map((f) => f.key));
       return;
     }
-    setNotice(action === "submit" ? "Your parts of the document were sent to Finekarts." : "This is how the document looks with your entries. Nothing has been sent.");
+    setNotice(action === "submit" ? (submittedMessage ?? "Your parts of the document were sent to Finekarts.") : "This is how the document looks with your entries. Nothing has been sent.");
   }
 
   if (error && !view) return <p className="text-sm text-red-700">{error}</p>;
@@ -58,7 +59,7 @@ export function AccountDocumentForm({ apiUrl, backHref }: { apiUrl: string; back
 
   return (
     <div className="space-y-5">
-      <a className="text-sm underline" href={backHref}>Back</a>
+      {backHref ? <a className="text-sm underline" href={backHref}>Back</a> : null}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <article className="rounded-lg border border-[var(--line)] bg-white p-5 text-sm leading-relaxed">
           <h2 className="mb-3 font-semibold text-[var(--navy)]">{view.title ?? "Document"}</h2>
@@ -87,6 +88,12 @@ export function AccountDocumentForm({ apiUrl, backHref }: { apiUrl: string; back
             : null}
           {view.staffParts.length ? (
             <p className="text-xs text-[var(--stone)]">Finekarts completes: {view.staffParts.join(", ")}.</p>
+          ) : null}
+          {view.fillable && authorizationNotice ? (
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5" />
+              <span>{authorizationNotice}</span>
+            </label>
           ) : null}
           {view.fillable ? (
             <div className="flex flex-wrap gap-2 pt-1">
