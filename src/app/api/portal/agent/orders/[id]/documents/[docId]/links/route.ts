@@ -32,6 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         id: String(l._id),
         createdAt: l.createdAt,
         expiresAt: l.expiresAt,
+        purpose: l.purpose ?? "fill",
         status: l.revokedAt ? "revoked" : l.submittedAt ? "completed" : l.expiresAt.getTime() <= now ? "expired" : "waiting",
         submittedAt: l.submittedAt ?? null,
         openCount: l.openCount ?? 0,
@@ -43,14 +44,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 /** Creates a link for the end buyer. It works for 72 hours and is shown once; the agent forwards it. */
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string; docId: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string; docId: string }> }) {
   try {
     const auth = await requireApiAuth({ permissions: "agent:access" });
     if ("error" in auth) return auth.error;
     const { id, docId } = await params;
     const ctx = await context(auth.ctx.userId, id, docId);
     if (!ctx) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+    const body = (await req.json().catch(() => ({}))) as { purpose?: string };
+    const purpose = body.purpose === "sign" ? "sign" : "fill";
+    if (ctx.doc.workflowStatus === "signed") return NextResponse.json({ error: "This document has been signed. It can no longer be changed." }, { status: 409 });
+    if (purpose === "sign") {
+      const { signableVersion } = await import("@/lib/end-buyer/sign-service");
+      const { version } = await signableVersion(docId);
+      if (!version) return NextResponse.json({ error: "The PSA has not been sent for signature yet, or it is already signed." }, { status: 409 });
+    }
     const made = await createEndBuyerLink({
+      purpose,
       transactionId: id,
       documentId: docId,
       organizationId: String(ctx.tx.organizationId),
@@ -63,7 +73,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       targetId: docId,
       actorUserId: auth.ctx.userId,
       result: "success",
-      metadata: { transactionId: id, linkId: made.linkId, hours: END_BUYER_LINK_HOURS },
+      metadata: { transactionId: id, linkId: made.linkId, purpose, hours: END_BUYER_LINK_HOURS },
     });
     const base = getEnv().APP_URL.replace(/\/$/, "");
     return NextResponse.json({ ok: true, url: `${base}/e/${made.token}`, expiresAt: made.expiresAt, hours: END_BUYER_LINK_HOURS });

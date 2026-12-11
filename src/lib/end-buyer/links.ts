@@ -15,6 +15,7 @@ export async function createEndBuyerLink(input: {
   organizationId: string;
   agentOrganizationId: string;
   createdByUserId: string;
+  purpose?: "fill" | "sign";
   now?: Date;
 }) {
   await tryConnectMongo();
@@ -28,6 +29,7 @@ export async function createEndBuyerLink(input: {
     organizationId: new Types.ObjectId(input.organizationId),
     agentOrganizationId: new Types.ObjectId(input.agentOrganizationId),
     createdByUserId: new Types.ObjectId(input.createdByUserId),
+    purpose: input.purpose ?? "fill",
     expiresAt: new Date(now.getTime() + END_BUYER_LINK_HOURS * 3600 * 1000),
   });
   return { token, linkId: String(link._id), expiresAt: link.expiresAt as Date };

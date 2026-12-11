@@ -41,6 +41,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { id, docId } = await params;
     const ctx = await context(auth.ctx.userId, id, docId);
     if (!ctx) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+    if (ctx.doc.workflowStatus === "signed") {
+      return NextResponse.json({ error: "This document has been signed by the end buyer. You can view it but not change it." }, { status: 409 });
+    }
     const body = (await request.json().catch(() => ({}))) as { action?: string; values?: Record<string, unknown>; authorized?: boolean };
     if (body.action === "submit" && body.authorized !== true) {
       return NextResponse.json({ error: "To fill this in for the end buyer you must confirm that you are authorized in writing to act on their behalf. Otherwise send the end buyer a link." }, { status: 422 });

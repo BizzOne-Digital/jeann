@@ -26,7 +26,7 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [linkInfo, setLinkInfo] = useState<Record<string, { url?: string; expiresAt?: string; links?: { id: string; status: string; expiresAt: string; openCount: number }[] }>>({});
+  const [linkInfo, setLinkInfo] = useState<Record<string, { url?: string; expiresAt?: string; links?: { id: string; status: string; purpose?: string; expiresAt: string; openCount: number }[] }>>({});
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/portal/agent/orders/${orderId}`, { cache: "no-store" });
@@ -51,9 +51,9 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
     if (res.ok) setLinkInfo((p) => ({ ...p, [docId]: { ...p[docId], links: j.links } }));
   }
 
-  async function makeLink(docId: string) {
+  async function makeLink(docId: string, purpose: "fill" | "sign" = "fill") {
     setError("");
-    const res = await fetch(`/api/portal/agent/orders/${orderId}/documents/${docId}/links`, { method: "POST" });
+    const res = await fetch(`/api/portal/agent/orders/${orderId}/documents/${docId}/links`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ purpose }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) return setError(j.error ?? "Could not create the link.");
     setLinkInfo((p) => ({ ...p, [docId]: { ...p[docId], url: j.url, expiresAt: j.expiresAt } }));
@@ -103,8 +103,13 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
                 {d.currentVersionId ? <button type="button" className="underline" onClick={() => download(d.id)}>Download</button> : <span className="text-[var(--stone)]">Not sent yet</span>}
                 {FILLABLE.includes(d.documentType) ? (
                   <span className="flex gap-3">
-                    <button type="button" className="underline" onClick={() => makeLink(d.id)}>Link for the end buyer</button>
-                    <a className="underline" href={`/portal/agent/orders/${orderId}/forms/${d.id}`}>Fill (authorized)</a>
+                    {d.workflowStatus === "signed" ? <span className="text-[var(--stone)]">Signed by the end buyer (view only)</span> : (
+                      <>
+                        <button type="button" className="underline" onClick={() => makeLink(d.id)}>Link for the end buyer</button>
+                        {d.documentType === "spa" ? <button type="button" className="underline" onClick={() => makeLink(d.id, "sign")}>Link for the end buyer to sign</button> : null}
+                        <a className="underline" href={`/portal/agent/orders/${orderId}/forms/${d.id}`}>Fill (authorized)</a>
+                      </>
+                    )}
                   </span>
                 ) : null}
               </li>
@@ -125,7 +130,7 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
               {info.links?.length ? (
                 <ul className="mt-2 text-xs text-[var(--stone)]">
                   {info.links.map((l) => (
-                    <li key={l.id}>{l.status === "completed" ? "Completed by the end buyer" : l.status === "waiting" ? "Waiting for the end buyer" : l.status === "expired" ? "Expired" : "Cancelled"} · opened {l.openCount} time(s) · valid until {new Date(l.expiresAt).toLocaleString()}</li>
+                    <li key={l.id}>{l.purpose === "sign" ? "Signature link: " : ""}{l.status === "completed" ? (l.purpose === "sign" ? "Signed by the end buyer" : "Completed by the end buyer") : l.status === "waiting" ? "Waiting for the end buyer" : l.status === "expired" ? "Expired" : "Cancelled"} · opened {l.openCount} time(s) · valid until {new Date(l.expiresAt).toLocaleString()}</li>
                   ))}
                 </ul>
               ) : null}

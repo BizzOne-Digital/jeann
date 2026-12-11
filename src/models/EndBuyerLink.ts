@@ -13,6 +13,8 @@ export interface IEndBuyerLink {
   organizationId: Types.ObjectId;
   agentOrganizationId: Types.ObjectId;
   createdByUserId: Types.ObjectId;
+  /** fill = complete the red parts; sign = sign the PSA and attach the passport copy. */
+  purpose?: "fill" | "sign";
   expiresAt: Date;
   submittedAt?: Date;
   revokedAt?: Date;
@@ -31,6 +33,7 @@ const schema = new Schema<IEndBuyerLink>(
     organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true },
     agentOrganizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
     createdByUserId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    purpose: { type: String, enum: ["fill", "sign"], default: "fill" },
     expiresAt: { type: Date, required: true },
     submittedAt: { type: Date },
     revokedAt: { type: Date },

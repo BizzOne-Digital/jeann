@@ -917,6 +917,9 @@ export async function uploadSignedDocument(input: {
   transactionId: string;
   ipHash?: string;
   userAgent?: string;
+  /** Signed by the end buyer through a temporary link (no account). The caller has already stored the passport copy. */
+  viaEndBuyerLink?: boolean;
+  signingMethod?: string;
 }) {
   await tryConnectMongo();
   const { SignatureRecord, Document, DocumentVersion } = await import("@/models");
@@ -932,11 +935,13 @@ export async function uploadSignedDocument(input: {
     .select("version")
     .lean();
 
-  const passport = await Document.exists({
-    transactionId: new Types.ObjectId(input.transactionId),
-    documentType: "passport_copy",
-    createdByUserId: new Types.ObjectId(input.actorUserId),
-  });
+  const passport = input.viaEndBuyerLink
+    ? true
+    : await Document.exists({
+        transactionId: new Types.ObjectId(input.transactionId),
+        documentType: "passport_copy",
+        createdByUserId: new Types.ObjectId(input.actorUserId),
+      });
   if (!passport) throw new Error("passport_required");
 
   const storageKey = `trade/signed/${input.transactionId}/${input.documentId}/${nanoid(16)}`;
@@ -954,7 +959,7 @@ export async function uploadSignedDocument(input: {
     documentId: new Types.ObjectId(input.documentId),
     documentVersionId: version._id,
     transactionId: new Types.ObjectId(input.transactionId),
-    signatoryUserId: new Types.ObjectId(input.actorUserId),
+    signatoryUserId: input.viaEndBuyerLink ? undefined : new Types.ObjectId(input.actorUserId),
     signatoryOrganizationId: new Types.ObjectId(input.organizationId),
     signatoryName: input.signatoryName,
     signatoryTitle: input.signatoryTitle,
@@ -980,7 +985,7 @@ export async function uploadSignedDocument(input: {
     status: "signed",
     watermarkPolicy: "none",
     locked: true,
-    structuredData: { signedBy: input.signatoryName, signer: input.signer ?? "external" },
+    structuredData: { signedBy: input.signatoryName, signer: input.signer ?? "external", viaEndBuyerLink: !!input.viaEndBuyerLink, signingMethod: input.signingMethod },
     selectedClauseIds: [],
   });
 

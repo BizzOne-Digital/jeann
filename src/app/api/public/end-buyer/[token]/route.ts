@@ -5,6 +5,8 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { getClientIp } from "@/lib/api/request-meta";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { notifyAdmins, notifyUser } from "@/lib/notifications/service";
+import { SignProblem, signThroughEndBuyerLink, signableVersion } from "@/lib/end-buyer/sign-service";
+import { auditRequestMeta } from "@/lib/api/request-meta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +32,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const problem = ("problem" in r && r.problem) || "not_found";
     return NextResponse.json({ error: MESSAGES[problem] }, { status: problem === "already_submitted" ? 410 : 404 });
   }
+  if (r.link.purpose === "sign") {
+    const { doc, version } = await signableVersion(r.link.documentId);
+    return NextResponse.json({
+      purpose: "sign",
+      title: doc?.title ?? "Document",
+      canSign: !!version,
+      message: version ? undefined : "There is no document waiting for your signature yet. Please ask your agent.",
+      expiresAt: r.link.expiresAt,
+    });
+  }
   const { Document } = await import("@/models");
   const doc = await Document.findById(r.link.documentId).select("title").lean();
   const out = await runAccountForm({
@@ -52,6 +64,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: MESSAGES[problem] }, { status: problem === "already_submitted" ? 410 : 404 });
   }
   const link = r.link;
+  if (link.purpose === "sign") {
+    try {
+      const form = await request.formData();
+      const meta = auditRequestMeta(request);
+      await signThroughEndBuyerLink(link, form, { ipHash: meta.ipHash, userAgent: meta.userAgent });
+      return NextResponse.json({ ok: true });
+    } catch (error) {
+      if (error instanceof SignProblem) return NextResponse.json({ error: error.message }, { status: error.status });
+      const code = error instanceof Error ? error.message : "";
+      if (code === "version_not_signable") return NextResponse.json({ error: "This document can no longer be signed. Please ask your agent." }, { status: 409 });
+      if (error && typeof error === "object" && "status" in error && typeof (error as { status: unknown }).status === "number") {
+        return NextResponse.json({ error: (error as unknown as Error).message }, { status: (error as { status: number }).status });
+      }
+      return NextResponse.json({ error: "The document could not be signed. Please try again." }, { status: 500 });
+    }
+  }
   const body = (await request.json().catch(() => ({}))) as { action?: string; values?: Record<string, unknown> };
   const { Document, Transaction, EndBuyerLink, User, OrganizationMembership } = await import("@/models");
   const doc = await Document.findById(link.documentId).select("title").lean();
