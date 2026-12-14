@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The audit trail of one order. Without options: a page of events (oldest first), opened layer by layer.
- * ?verify=1 checks the hash chain. ?format=csv|json is the complete export (recorded in the trail itself).
+ * ?verify=1 checks the hash chain. ?format=csv|json|pdf is the complete export (recorded in the trail itself).
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const format = sp.get("format");
-    if (format === "csv" || format === "json") {
+    if (format === "csv" || format === "json" || format === "pdf") {
       if (!auth.ctx.isInternal && !auth.ctx.permissions.includes("exports:run")) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       const out = await exportTrail(m.masterTransactionId, filters, format);
       await writeAuditEvent({
@@ -53,9 +53,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         actorUserId: auth.ctx.userId,
         metadata: { transactionId: m.transactionId, format, rows: out.rows, sha256: out.sha256, filters },
       });
-      return new NextResponse(out.body, {
+      return new NextResponse(typeof out.body === "string" ? out.body : new Uint8Array(out.body), {
         headers: {
-          "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
+          "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : format === "pdf" ? "application/pdf" : "application/json; charset=utf-8",
           "Content-Disposition": `attachment; filename="${m.masterTransactionId}-audit-trail.${format}"`,
           "X-Content-SHA256": out.sha256,
           "Cache-Control": "private, no-store",

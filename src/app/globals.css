@@ -794,3 +794,22 @@ a {
 .portal-shell aside nav a[class*="bg-white/15"] {
   box-shadow: inset 3px 0 0 var(--gold);
 }
+
+/*
+ * Phone headings. A colleague reported that page titles were too big to read on a cell phone. These caps win over the
+ * Tailwind sizes set on each heading (the id gives them priority), and apply to the public pages only, not the portals.
+ */
+@media (max-width: 640px) {
+  #finekarts-site-root :where(h1):not(.portal-shell h1) {
+    font-size: clamp(1.45rem, 6.6vw, 1.85rem);
+    line-height: 1.18;
+  }
+  #finekarts-site-root :where(h2):not(.portal-shell h2) {
+    font-size: clamp(1.25rem, 5.4vw, 1.55rem);
+    line-height: 1.22;
+  }
+  #finekarts-site-root :where(h3):not(.portal-shell h3) {
+    font-size: clamp(1.05rem, 4.4vw, 1.2rem);
+    line-height: 1.3;
+  }
+}

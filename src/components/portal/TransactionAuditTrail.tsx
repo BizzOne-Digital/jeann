@@ -71,6 +71,7 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
         </div>
         <div className="mt-3 flex flex-wrap gap-4">
           <button type="button" disabled={busy} className="underline" onClick={copyCsv}>Copy the whole file (CSV)</button>
+          <a className="underline" href={`${api}?${qs({ format: "pdf" })}`}>Download PDF</a>
           <a className="underline" href={`${api}?${qs({ format: "csv" })}`}>Download CSV</a>
           <a className="underline" href={`${api}?${qs({ format: "json" })}`}>Download JSON</a>
           <button type="button" disabled={busy} className="underline" onClick={check}>Check integrity</button>

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { Types } from "mongoose";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { AUDIT_SCHEMA_VERSION, calculateEventHash, verifyChain, type HashableEvent } from "@/lib/audit/chain";
@@ -56,7 +57,62 @@ function cell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export async function exportTrail(master: string, filters: TrailFilters, format: "csv" | "json") {
+const latin = (t: string) => t.replace(/[^\x20-\x7e\u00a0-\u00ff]/g, "?");
+
+type PdfRow = { sequence?: number; occurredAt?: string; actorName?: string; actorRole?: string; action: string; module?: string; result?: string; reason?: string; failureReason?: string; targetType?: string; eventHash?: string };
+
+/** A readable history of the order: one block per event, oldest first, with the hash of the last event at the end. */
+async function trailPdf(master: string, rows: PdfRow[], filters: TrailFilters): Promise<Buffer> {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W = 842, H = 595, M = 36;
+  const fit = (t: string, size: number, max: number) => {
+    let x = latin(t);
+    while (x.length > 1 && font.widthOfTextAtSize(x, size) > max) x = x.slice(0, -2);
+    return x;
+  };
+  const cols = [
+    { h: "#", x: M, w: 28 },
+    { h: "Date and time (UTC)", x: M + 28, w: 110 },
+    { h: "Who", x: M + 138, w: 150 },
+    { h: "Action", x: M + 288, w: 250 },
+    { h: "Module", x: M + 538, w: 90 },
+    { h: "Result", x: M + 628, w: 60 },
+  ];
+  let page = pdf.addPage([W, H]);
+  let y = H - M;
+  const head = () => {
+    page.drawText(latin(`Audit trail - ${master}`), { x: M, y, size: 14, font: bold });
+    y -= 16;
+    const flt = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join(", ");
+    page.drawText(latin(`Generated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC - ${rows.length} event(s)${flt ? " - filters: " + flt : ""}`), { x: M, y, size: 8, font });
+    y -= 16;
+    for (const c of cols) page.drawText(c.h, { x: c.x, y, size: 8, font: bold });
+    y -= 4;
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: rgb(0.5, 0.5, 0.5) });
+    y -= 11;
+  };
+  head();
+  for (const r of rows) {
+    if (y < M + 40) { page = pdf.addPage([W, H]); y = H - M; head(); }
+    const who = (r.actorName ?? "System") + (r.actorRole ? ` (${r.actorRole.replace(/_/g, " ")})` : "");
+    const cells = [String(r.sequence ?? ""), (r.occurredAt ?? "").slice(0, 19).replace("T", " "), who, r.action, r.module ?? "", r.result ?? ""];
+    cols.forEach((c, i) => page.drawText(fit(cells[i], 8, c.w - 4), { x: c.x, y, size: 8, font }));
+    y -= 10;
+    const extra = [r.reason ? `Reason: ${r.reason}` : "", r.failureReason ? `Failure: ${r.failureReason}` : "", r.targetType ? `Target: ${r.targetType}` : "", r.eventHash ? `Hash: ${r.eventHash.slice(0, 24)}...` : ""].filter(Boolean).join("   ");
+    if (extra) { page.drawText(fit(extra, 7, W - 2 * M - 28), { x: M + 28, y, size: 7, font, color: rgb(0.35, 0.35, 0.35) }); y -= 10; }
+    y -= 3;
+  }
+  const lastHash = rows[rows.length - 1]?.eventHash;
+  if (y < M + 30) { page = pdf.addPage([W, H]); y = H - M; }
+  page.drawText(latin(lastHash ? `Hash of the last event: ${lastHash}` : "No events."), { x: M, y: y - 8, size: 7, font });
+  const pages = pdf.getPages();
+  pages.forEach((p, i) => p.drawText(`Page ${i + 1} of ${pages.length}`, { x: W - M - 50, y: 18, size: 7, font }));
+  return Buffer.from(await pdf.save());
+}
+
+export async function exportTrail(master: string, filters: TrailFilters, format: "csv" | "json" | "pdf"): Promise<{ body: string | Buffer; rows: number; sha256: string }> {
   await tryConnectMongo();
   const { AuditEvent } = await import("@/models");
   const events = await AuditEvent.find(filterOf(master, filters)).sort({ sequence: 1 }).lean();
@@ -81,6 +137,10 @@ export async function exportTrail(master: string, filters: TrailFilters, format:
     previousEventHash: e.previousEventHash,
     eventHash: e.eventHash,
   }));
+  if (format === "pdf") {
+    const pdfBody = await trailPdf(master, rows as unknown as PdfRow[], filters);
+    return { body: pdfBody, rows: rows.length, sha256: createHash("sha256").update(pdfBody).digest("hex") };
+  }
   const body = format === "json"
     ? JSON.stringify({ masterTransactionId: master, generatedAt: new Date().toISOString(), schemaVersion: AUDIT_SCHEMA_VERSION, events: rows }, null, 2)
     : [COLUMNS.join(","), ...rows.map((r) => COLUMNS.map((c) => cell((r as Record<string, unknown>)[c])).join(","))].join("\r\n");
