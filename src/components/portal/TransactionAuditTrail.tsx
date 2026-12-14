@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Ev = {
-  id: string; sequence: number; occurredAt: string; actorName: string | null; actorRole: string | null; action: string; module: string | null;
+  id: string; sequence: number; occurredAt: string; actorName: string | null; actorRole: string | null; eventType: string; action: string; module: string | null;
   stage: string | null; targetType: string | null; targetId: string | null; result: string; failureReason: string | null; reason: string | null;
   before: unknown; after: unknown; details: unknown; previousEventHash: string | null; eventHash: string | null;
 };
@@ -14,7 +14,10 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
   const api = `/api/admin/transactions/${transactionId}/audit`;
   const [items, setItems] = useState<Ev[]>([]);
   const [total, setTotal] = useState(0);
-  const [next, setNext] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [jump, setJump] = useState("");
   const [master, setMaster] = useState("");
   const [f, setF] = useState({ action: "", module: "", dateFrom: "", dateTo: "", result: "" });
   const [open, setOpen] = useState<string | null>(null);
@@ -29,15 +32,15 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
     return p.toString();
   }, [f]);
 
-  const load = useCallback(async (after = 0) => {
-    setError("");
-    const res = await fetch(`${api}?${qs(after ? { after: String(after) } : {})}`, { cache: "no-store" });
+  const load = useCallback(async (p = 1, size = pageSize) => {
+    setError(""); setOpen(null);
+    const res = await fetch(`${api}?${qs({ page: String(p), pageSize: String(size) })}`, { cache: "no-store" });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) return setError(j.error ?? "The audit trail could not be opened.");
-    setMaster(j.masterTransactionId); setTotal(j.total); setNext(j.nextAfter);
-    setItems((prev) => (after ? [...prev, ...j.items] : j.items));
-  }, [api, qs]);
-  useEffect(() => { void load(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setMaster(j.masterTransactionId); setTotal(j.total); setPage(j.page); setPages(j.totalPages); setPageSize(j.pageSize);
+    setItems(j.items);
+  }, [api, qs, pageSize]);
+  useEffect(() => { void load(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function check() {
     setBusy(true); setVerify(null);
@@ -67,7 +70,7 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
           <select className={input} value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
             <option value="">All results</option><option value="success">Success</option><option value="failure">Failure</option>
           </select>
-          <button type="button" className="rounded bg-[var(--navy)] px-3 py-2 text-white" onClick={() => load(0)}>Apply</button>
+          <button type="button" className="rounded bg-[var(--navy)] px-3 py-2 text-white" onClick={() => load(1)}>Apply</button>
         </div>
         <div className="mt-3 flex flex-wrap gap-4">
           <button type="button" disabled={busy} className="underline" onClick={copyCsv}>Copy the whole file (CSV)</button>
@@ -87,7 +90,7 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
 
       <div className="overflow-x-auto rounded border border-[var(--line)] bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[var(--line)]/30"><tr><th className="p-2">#</th><th className="p-2">Date and time</th><th className="p-2">Who</th><th className="p-2">Action</th><th className="p-2">Module</th><th className="p-2">Result</th></tr></thead>
+          <thead className="bg-[var(--line)]/30"><tr><th className="p-2">#</th><th className="p-2">Date and time</th><th className="p-2">Who</th><th className="p-2">Event</th><th className="p-2">Module</th><th className="p-2">Result</th></tr></thead>
           <tbody>
             {items.map((e) => (
               <FragmentRow key={e.id} e={e} open={open === e.id} toggle={() => setOpen(open === e.id ? null : e.id)} />
@@ -96,7 +99,22 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
           </tbody>
         </table>
       </div>
-      {next ? <button type="button" className="w-fit rounded border border-[var(--line)] px-4 py-2 text-sm" onClick={() => load(next)}>Load more</button> : null}
+      <nav className="flex flex-wrap items-center gap-3 text-sm" aria-label="Audit trail pages">
+        <button type="button" disabled={page <= 1} className="rounded border border-[var(--line)] px-3 py-2 disabled:opacity-40" onClick={() => load(1)}>First</button>
+        <button type="button" disabled={page <= 1} className="rounded border border-[var(--line)] px-3 py-2 disabled:opacity-40" onClick={() => load(page - 1)}>Previous</button>
+        <span>Page {page} of {pages} ({total} events)</span>
+        <button type="button" disabled={page >= pages} className="rounded border border-[var(--line)] px-3 py-2 disabled:opacity-40" onClick={() => load(page + 1)}>Next</button>
+        <button type="button" disabled={page >= pages} className="rounded border border-[var(--line)] px-3 py-2 disabled:opacity-40" onClick={() => load(pages)}>Last</button>
+        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const n = Number(jump); if (n >= 1) void load(Math.min(n, pages)); setJump(""); }}>
+          <input className={input + " w-20"} inputMode="numeric" placeholder="Page" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))} aria-label="Go to page" />
+          <button className="rounded border border-[var(--line)] px-3 py-2">Go</button>
+        </form>
+        <label className="flex items-center gap-2">Per page
+          <select className={input} value={pageSize} onChange={(e) => { const n = Number(e.target.value); setPageSize(n); void load(1, n); }}>
+            {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      </nav>
     </div>
   );
 }
@@ -108,7 +126,7 @@ function FragmentRow({ e, open, toggle }: { e: Ev; open: boolean; toggle: () => 
         <td className="p-2">{e.sequence}</td>
         <td className="p-2 whitespace-nowrap">{new Date(e.occurredAt).toLocaleString()}</td>
         <td className="p-2">{e.actorName ?? "System"}{e.actorRole ? <span className="text-[var(--stone)]"> ({e.actorRole.replace(/_/g, " ")})</span> : null}</td>
-        <td className="p-2">{e.action}</td>
+        <td className="p-2">{e.eventType.replace(/_/g, " ").toLowerCase()}<span className="block text-xs text-[var(--stone)]">{e.action}</span></td>
         <td className="p-2">{e.module}</td>
         <td className="p-2">{e.result}</td>
       </tr>

@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { Types } from "mongoose";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { AUDIT_SCHEMA_VERSION, calculateEventHash, verifyChain, type HashableEvent } from "@/lib/audit/chain";
+import { eventTypeOf } from "@/lib/audit/vocabulary";
 
 export type TrailFilters = { action?: string; module?: string; stage?: string; actorUserId?: string; dateFrom?: string; dateTo?: string; result?: string };
 
@@ -30,14 +31,16 @@ function filterOf(master: string, f: TrailFilters) {
   return q;
 }
 
-export async function trailPage(master: string, filters: TrailFilters, afterSequence: number, limit: number) {
+/** One page of an order's events (oldest first). Pages are numbered from 1. */
+export async function trailPage(master: string, filters: TrailFilters, page: number, pageSize: number) {
   await tryConnectMongo();
   const { AuditEvent } = await import("@/models");
-  const q = { ...filterOf(master, filters), ...(afterSequence > 0 ? { sequence: { $gt: afterSequence } } : {}) };
-  const rows = await AuditEvent.find(q).sort({ sequence: 1 }).limit(limit + 1).lean();
-  const total = await AuditEvent.countDocuments(filterOf(master, filters));
-  const items = rows.slice(0, limit);
-  return { items, total, nextAfter: rows.length > limit ? items[items.length - 1].sequence ?? null : null };
+  const q = filterOf(master, filters);
+  const total = await AuditEvent.countDocuments(q);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(1, page), totalPages);
+  const items = await AuditEvent.find(q).sort({ sequence: 1 }).skip((current - 1) * pageSize).limit(pageSize).lean();
+  return { items, total, page: current, pageSize, totalPages };
 }
 
 export async function verifyTransactionTrail(master: string) {
@@ -48,7 +51,7 @@ export async function verifyTransactionTrail(master: string) {
   return { masterTransactionId: master, ...result, verifiedAt: new Date().toISOString() };
 }
 
-const COLUMNS = ["sequence", "occurredAt", "masterTransactionId", "actorName", "actorRole", "actorUserId", "action", "module", "stage", "targetType", "targetId", "result", "failureReason", "reason", "before", "after", "details", "previousEventHash", "eventHash"] as const;
+const COLUMNS = ["sequence", "occurredAt", "masterTransactionId", "actorName", "actorRole", "actorUserId", "eventType", "action", "module", "stage", "targetType", "targetId", "result", "failureReason", "reason", "before", "after", "details", "previousEventHash", "eventHash"] as const;
 
 function cell(v: unknown): string {
   let s = v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
@@ -59,7 +62,7 @@ function cell(v: unknown): string {
 
 const latin = (t: string) => t.replace(/[^\x20-\x7e\u00a0-\u00ff]/g, "?");
 
-type PdfRow = { sequence?: number; occurredAt?: string; actorName?: string; actorRole?: string; action: string; module?: string; result?: string; reason?: string; failureReason?: string; targetType?: string; eventHash?: string };
+type PdfRow = { sequence?: number; occurredAt?: string; actorName?: string; actorRole?: string; eventType?: string; action: string; module?: string; result?: string; reason?: string; failureReason?: string; targetType?: string; eventHash?: string };
 
 /** A readable history of the order: one block per event, oldest first, with the hash of the last event at the end. */
 async function trailPdf(master: string, rows: PdfRow[], filters: TrailFilters): Promise<Buffer> {
@@ -97,7 +100,7 @@ async function trailPdf(master: string, rows: PdfRow[], filters: TrailFilters): 
   for (const r of rows) {
     if (y < M + 40) { page = pdf.addPage([W, H]); y = H - M; head(); }
     const who = (r.actorName ?? "System") + (r.actorRole ? ` (${r.actorRole.replace(/_/g, " ")})` : "");
-    const cells = [String(r.sequence ?? ""), (r.occurredAt ?? "").slice(0, 19).replace("T", " "), who, r.action, r.module ?? "", r.result ?? ""];
+    const cells = [String(r.sequence ?? ""), (r.occurredAt ?? "").slice(0, 19).replace("T", " "), who, r.eventType ?? r.action, r.module ?? "", r.result ?? ""];
     cols.forEach((c, i) => page.drawText(fit(cells[i], 8, c.w - 4), { x: c.x, y, size: 8, font }));
     y -= 10;
     const extra = [r.reason ? `Reason: ${r.reason}` : "", r.failureReason ? `Failure: ${r.failureReason}` : "", r.targetType ? `Target: ${r.targetType}` : "", r.eventHash ? `Hash: ${r.eventHash.slice(0, 24)}...` : ""].filter(Boolean).join("   ");
@@ -123,6 +126,7 @@ export async function exportTrail(master: string, filters: TrailFilters, format:
     actorName: e.actorName,
     actorRole: e.actorRole,
     actorUserId: e.actorUserId ? String(e.actorUserId) : "",
+    eventType: eventTypeOf(e.action),
     action: e.action,
     module: e.module,
     stage: e.stage,
@@ -196,4 +200,39 @@ export async function backfillAuditChains(limit = 5000) {
     }
   }
   return { scanned: loose.length, chained: updated, notLinkedToAnOrder: loose.length - updated };
+}
+
+/**
+ * Checks every order's chain. The result is written to the audit log outside the order chains (a separate system
+ * record), and managers are alerted when anything does not match.
+ */
+export async function runIntegrityJob() {
+  await tryConnectMongo();
+  const { AuditEvent } = await import("@/models");
+  const masters: string[] = await AuditEvent.distinct("masterTransactionId", { masterTransactionId: { $type: "string" } });
+  let events = 0;
+  const failed: { masterTransactionId: string; problems: number }[] = [];
+  for (const m of masters) {
+    const r = await verifyTransactionTrail(m);
+    events += r.checked;
+    if (!r.ok) failed.push({ masterTransactionId: m, problems: r.problems.length });
+  }
+  const { writeAuditEvent } = await import("@/lib/audit/log");
+  await writeAuditEvent({
+    action: "audit.integrity_job_completed",
+    targetType: "audit",
+    result: failed.length ? "failure" : "success",
+    failureReason: failed.length ? `${failed.length} order(s) failed the check` : undefined,
+    metadata: { orders: masters.length, events, failed: failed.slice(0, 50) },
+  });
+  if (failed.length) {
+    const { notifyAdmins } = await import("@/lib/notifications/service");
+    await notifyAdmins({
+      type: "audit_integrity_failed",
+      title: `Audit trail check failed for ${failed.length} order(s)`,
+      body: failed.slice(0, 10).map((f) => f.masterTransactionId).join(", "),
+      href: "/workspace/transactions",
+    });
+  }
+  return { orders: masters.length, events, failed };
 }

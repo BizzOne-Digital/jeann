@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import { exportTrail, resolveMasterId, trailPage, verifyTransactionTrail } from "@/lib/audit/trail";
 import { writeAuditEvent } from "@/lib/audit/log";
+import { eventTypeOf } from "@/lib/audit/vocabulary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +13,11 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireApiAuth({ permissions: "audit:read" });
+    // The audit trail of an order is for managers only (audit:view_summary is held by the CEO and the general manager).
+    const auth = await requireApiAuth({ permissions: "audit:view_summary" });
     if ("error" in auth) return auth.error;
+    if (!auth.ctx.isInternal) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    const can = (p: string) => auth.ctx.permissions.includes(p as never);
     const { id } = await params;
     const m = await resolveMasterId(id);
     if (!m) return NextResponse.json({ error: "Order not found." }, { status: 404 });
@@ -29,6 +33,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     };
 
     if (sp.get("verify")) {
+      if (!can("audit:verify")) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       const r = await verifyTransactionTrail(m.masterTransactionId);
       await writeAuditEvent({
         action: "audit.integrity_check_completed",
@@ -44,7 +49,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const format = sp.get("format");
     if (format === "csv" || format === "json" || format === "pdf") {
-      if (!auth.ctx.isInternal && !auth.ctx.permissions.includes("exports:run")) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      if (!can("audit:export")) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       const out = await exportTrail(m.masterTransactionId, filters, format);
       await writeAuditEvent({
         action: "audit.export_generated",
@@ -63,13 +68,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       });
     }
 
-    const limit = Math.min(Math.max(Number(sp.get("limit") ?? 50), 1), 200);
-    const after = Math.max(Number(sp.get("after") ?? 0), 0);
-    const page = await trailPage(m.masterTransactionId, filters, after, limit);
+    const pageSize = Math.min(Math.max(Number(sp.get("pageSize") ?? 25), 1), 100);
+    const wanted = Math.max(Math.floor(Number(sp.get("page") ?? 1)) || 1, 1);
+    const sensitive = can("audit:view_sensitive");
+    const page = await trailPage(m.masterTransactionId, filters, wanted, pageSize);
     return NextResponse.json({
       masterTransactionId: m.masterTransactionId,
       total: page.total,
-      nextAfter: page.nextAfter,
+      page: page.page,
+      pageSize: page.pageSize,
+      totalPages: page.totalPages,
       items: page.items.map((e) => ({
         id: String(e._id),
         sequence: e.sequence,
@@ -77,17 +85,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         actorName: e.actorName ?? null,
         actorRole: e.actorRole ?? null,
         actorUserId: e.actorUserId ? String(e.actorUserId) : null,
+        eventType: eventTypeOf(e.action),
         action: e.action,
         module: e.module ?? null,
         stage: e.stage ?? null,
         targetType: e.targetType ?? null,
         targetId: e.targetId ? String(e.targetId) : null,
         result: e.result,
-        failureReason: e.failureReason ?? null,
-        reason: e.reason ?? null,
-        before: e.before ?? null,
-        after: e.after ?? null,
-        details: e.metadata ?? null,
+        failureReason: sensitive ? e.failureReason ?? null : null,
+        reason: sensitive ? e.reason ?? null : null,
+        before: sensitive ? e.before ?? null : null,
+        after: sensitive ? e.after ?? null : null,
+        details: sensitive ? e.metadata ?? null : null,
         previousEventHash: e.previousEventHash ?? null,
         eventHash: e.eventHash ?? null,
       })),

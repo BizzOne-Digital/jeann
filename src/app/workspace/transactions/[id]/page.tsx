@@ -16,7 +16,7 @@ export default async function WorkspaceTransactionDetailPage({
       title="Transaction workspace"
       description="Steps 1–6, documents, finance, banking, and staff actions."
     >
-      <p className="mb-3 text-sm"><a className="underline" href={`/workspace/transactions/${id}/audit`}>Audit trail of this order</a></p>
+      {showCostSchedule ? <p className="mb-3 text-sm"><a className="underline" href={`/workspace/transactions/${id}/audit`}>Audit trail of this order (managers only)</a></p> : null}
       <TransactionWorkspaceTabs
         transactionId={id}
         apiBase="/api/workspace/transactions"

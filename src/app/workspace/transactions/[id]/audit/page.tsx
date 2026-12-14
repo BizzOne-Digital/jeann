@@ -5,7 +5,7 @@ import { requirePortalAccess } from "@/lib/auth/portal-access";
 export const dynamic = "force-dynamic";
 
 export default async function WorkspaceTransactionAuditPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePortalAccess("workspace");
+  await requirePortalAccess("admin");
   const { id } = await params;
   return (
     <PortalPage title="Audit trail" description="Who did what, when, and why, for this order. Each event is chained to the one before it, so any change shows.">
