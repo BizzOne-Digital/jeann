@@ -18,3 +18,12 @@ describe("audit event vocabulary", () => {
     expect(new Set(AUDIT_EVENT_VOCABULARY).size).toBe(AUDIT_EVENT_VOCABULARY.length);
   });
 });
+
+describe("document verification event types", () => {
+  it("names the event by the status a reviewer set", () => {
+    expect(eventTypeOf("document.verification_changed", { verificationStatus: "SOURCE_VERIFIED" })).toBe("DOCUMENT_SOURCE_VERIFIED");
+    expect(eventTypeOf("document.verification_changed", { verificationStatus: "REJECTED" })).toBe("DOCUMENT_REJECTED");
+    expect(eventTypeOf("document.verification_changed", { verificationStatus: "UNDER_REVIEW" })).toBe("DOCUMENT_REVIEW_STARTED");
+    expect(eventTypeOf("audit.correction_recorded")).toBe("CORRECTION_RECORDED");
+  });
+});

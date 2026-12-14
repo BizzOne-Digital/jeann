@@ -9,6 +9,7 @@ import { TransactionFinancePanel } from "@/components/portal/TransactionFinanceP
 import { TransactionWorkflowActions } from "@/components/portal/TransactionWorkflowActions";
 import { AdminSevenSteps } from "@/components/portal/AdminSevenSteps";
 import { ManagerStepControls } from "@/components/portal/ManagerStepControls";
+import { DocumentVerificationPanel } from "@/components/portal/DocumentVerificationPanel";
 import { ShipmentLotsList } from "@/components/portal/ShipmentLotsList";
 import { RequestedDocumentsPanel } from "@/components/portal/RequestedDocumentsPanel";
 import { TransactionDetailsCard } from "@/components/portal/TransactionDetailsCard";
@@ -261,6 +262,7 @@ export function TransactionWorkspaceTabs({
             mode={workflowMode}
             isStaff={showStaffActions}
           />
+          {showStaffActions && data.isInternal !== false ? <DocumentVerificationPanel transactionId={transactionId} /> : null}
           {showStaffActions && data.isInternal !== false ? (
             <StaffDocumentTools
               transactionId={transactionId}

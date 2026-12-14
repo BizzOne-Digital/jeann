@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Types } from "mongoose";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import { exportTrail, resolveMasterId, trailPage, verifyTransactionTrail } from "@/lib/audit/trail";
 import { writeAuditEvent } from "@/lib/audit/log";
@@ -11,6 +12,19 @@ export const dynamic = "force-dynamic";
  * The audit trail of one order. Without options: a page of events (oldest first), opened layer by layer.
  * ?verify=1 checks the hash chain. ?format=csv|json|pdf is the complete export (recorded in the trail itself).
  */
+/** Opening the sensitive details is itself recorded, at most once an hour per manager and order. */
+async function recordSensitiveView(userId: string, m: { transactionId: string }) {
+  const { AuditEvent } = await import("@/models");
+  const recent = await AuditEvent.exists({
+    action: "audit.sensitive_viewed",
+    actorUserId: new Types.ObjectId(userId),
+    targetId: new Types.ObjectId(m.transactionId),
+    createdAt: { $gt: new Date(Date.now() - 60 * 60 * 1000) },
+  });
+  if (recent) return;
+  await writeAuditEvent({ action: "audit.sensitive_viewed", targetType: "transaction", targetId: m.transactionId, actorUserId: userId, metadata: { transactionId: m.transactionId, what: "audit trail details" } });
+}
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     // The audit trail of an order is for managers only (audit:view_summary is held by the CEO and the general manager).
@@ -72,6 +86,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const wanted = Math.max(Math.floor(Number(sp.get("page") ?? 1)) || 1, 1);
     const sensitive = can("audit:view_sensitive");
     const page = await trailPage(m.masterTransactionId, filters, wanted, pageSize);
+    if (sensitive) await recordSensitiveView(auth.ctx.userId, m);
     return NextResponse.json({
       masterTransactionId: m.masterTransactionId,
       total: page.total,
@@ -85,7 +100,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         actorName: e.actorName ?? null,
         actorRole: e.actorRole ?? null,
         actorUserId: e.actorUserId ? String(e.actorUserId) : null,
-        eventType: eventTypeOf(e.action),
+        eventType: eventTypeOf(e.action, e.metadata as Record<string, unknown> | undefined),
         action: e.action,
         module: e.module ?? null,
         stage: e.stage ?? null,

@@ -126,7 +126,7 @@ export async function exportTrail(master: string, filters: TrailFilters, format:
     actorName: e.actorName,
     actorRole: e.actorRole,
     actorUserId: e.actorUserId ? String(e.actorUserId) : "",
-    eventType: eventTypeOf(e.action),
+    eventType: eventTypeOf(e.action, e.metadata as Record<string, unknown> | undefined),
     action: e.action,
     module: e.module,
     stage: e.stage,

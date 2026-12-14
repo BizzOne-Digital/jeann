@@ -52,6 +52,8 @@ export interface IDocument {
   internalOnly: boolean;
   workflowStatus: TradeDocumentStatus;
   currentVersionId?: Types.ObjectId;
+  /** Review of the document against its source. Absent means RECEIVED (received is not verified). */
+  verification?: Record<string, unknown>;
   createdByUserId?: Types.ObjectId;
   ownerOrganizationId?: Types.ObjectId;
   deletedAt?: Date;
@@ -112,6 +114,7 @@ const documentSchema = new Schema<IDocument>(
       default: "draft",
     },
     currentVersionId: { type: Schema.Types.ObjectId, ref: "DocumentVersion" },
+    verification: { type: Schema.Types.Mixed },
     createdByUserId: { type: Schema.Types.ObjectId, ref: "User" },
     ownerOrganizationId: { type: Schema.Types.ObjectId, ref: "Organization" },
     deletedAt: { type: Date },

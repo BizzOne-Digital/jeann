@@ -93,7 +93,7 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
           <thead className="bg-[var(--line)]/30"><tr><th className="p-2">#</th><th className="p-2">Date and time</th><th className="p-2">Who</th><th className="p-2">Event</th><th className="p-2">Module</th><th className="p-2">Result</th></tr></thead>
           <tbody>
             {items.map((e) => (
-              <FragmentRow key={e.id} e={e} open={open === e.id} toggle={() => setOpen(open === e.id ? null : e.id)} />
+              <FragmentRow key={e.id} e={e} api={api} open={open === e.id} toggle={() => setOpen(open === e.id ? null : e.id)} onCorrected={() => load(page)} />
             ))}
             {items.length === 0 ? <tr><td className="p-3 text-[var(--stone)]" colSpan={6}>No events.</td></tr> : null}
           </tbody>
@@ -119,7 +119,33 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
   );
 }
 
-function FragmentRow({ e, open, toggle }: { e: Ev; open: boolean; toggle: () => void }) {
+function CorrectionForm({ e, api, onDone }: { e: Ev; api: string; onDone: () => void }) {
+  const [show, setShow] = useState(false);
+  const [v, setV] = useState({ field: "", oldValue: "", correctedValue: "", reason: "" });
+  const [msg, setMsg] = useState("");
+  async function save() {
+    setMsg("");
+    const res = await fetch(`${api}/correction`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId: e.id, ...v }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return setMsg(j.error ?? "The correction could not be recorded.");
+    setShow(false); onDone();
+  }
+  const input = "rounded border border-[var(--line)] p-2 text-sm";
+  if (!show) return <button type="button" className="mt-2 underline" onClick={() => setShow(true)}>Record a correction</button>;
+  return (
+    <div className="mt-2 grid gap-2 sm:max-w-xl">
+      <p className="text-[var(--stone)]">This event stays as it is. A new correction event is added that points to it.</p>
+      <input className={input} placeholder="Field that was wrong" value={v.field} onChange={(x) => setV({ ...v, field: x.target.value })} />
+      <input className={input} placeholder="Old value" value={v.oldValue} onChange={(x) => setV({ ...v, oldValue: x.target.value })} />
+      <input className={input} placeholder="Corrected value" value={v.correctedValue} onChange={(x) => setV({ ...v, correctedValue: x.target.value })} />
+      <input className={input} placeholder="Reason (at least 8 characters)" value={v.reason} onChange={(x) => setV({ ...v, reason: x.target.value })} />
+      <div className="flex gap-3"><button type="button" className="rounded bg-[var(--navy)] px-3 py-2 text-white" onClick={save}>Record correction</button><button type="button" className="underline" onClick={() => setShow(false)}>Cancel</button></div>
+      {msg ? <p className="text-red-700">{msg}</p> : null}
+    </div>
+  );
+}
+
+function FragmentRow({ e, api, open, toggle, onCorrected }: { e: Ev; api: string; open: boolean; toggle: () => void; onCorrected: () => void }) {
   return (
     <>
       <tr className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--line)]/20" onClick={toggle}>
@@ -143,6 +169,7 @@ function FragmentRow({ e, open, toggle }: { e: Ev; open: boolean; toggle: () => 
             <dt>Event hash</dt><dd className="break-all">{e.eventHash ?? "-"}</dd>
             <dt>Previous hash</dt><dd className="break-all">{e.previousEventHash ?? "-"}</dd>
           </dl>
+          <CorrectionForm e={e} api={api} onDone={onCorrected} />
         </td></tr>
       ) : null}
     </>

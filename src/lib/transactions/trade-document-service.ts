@@ -1100,7 +1100,7 @@ export async function uploadTransactionDocument(input: {
     targetId: String(doc._id),
     actorUserId: input.actorUserId,
     organizationId: input.organizationId,
-    metadata: { documentType: input.documentType, filename: input.filename },
+    metadata: { documentType: input.documentType, filename: input.filename, version: versionDoc.version, sha256: versionDoc.checksum },
   });
 
   return { document: doc, version: versionDoc };

@@ -63,8 +63,17 @@ const MAP: Record<string, (typeof AUDIT_EVENT_VOCABULARY)[number]> = {
   "finance.report_exported": "EXPORT_GENERATED",
   "audit.integrity_check_completed": "AUDIT_INTEGRITY_CHECK_COMPLETED",
   "audit.integrity_job_completed": "AUDIT_INTEGRITY_CHECK_COMPLETED",
+  "audit.correction_recorded": "CORRECTION_RECORDED",
+  "audit.sensitive_viewed": "SENSITIVE_RECORD_VIEWED",
 };
 
-export function eventTypeOf(action: string): AuditEventType {
+const VERIFICATION_TYPES: Record<string, (typeof AUDIT_EVENT_VOCABULARY)[number]> = {
+  UNDER_REVIEW: "DOCUMENT_REVIEW_STARTED",
+  SOURCE_VERIFIED: "DOCUMENT_SOURCE_VERIFIED",
+  REJECTED: "DOCUMENT_REJECTED",
+};
+
+export function eventTypeOf(action: string, metadata?: Record<string, unknown> | null): AuditEventType {
+  if (action === "document.verification_changed") return VERIFICATION_TYPES[String(metadata?.verificationStatus)] ?? "ACTIVITY_RECORDED";
   return MAP[action] ?? "ACTIVITY_RECORDED";
 }
