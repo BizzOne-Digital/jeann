@@ -8,6 +8,7 @@ import { StaffDocumentTools } from "@/components/portal/StaffDocumentTools";
 import { TransactionFinancePanel } from "@/components/portal/TransactionFinancePanel";
 import { TransactionWorkflowActions } from "@/components/portal/TransactionWorkflowActions";
 import { AdminSevenSteps } from "@/components/portal/AdminSevenSteps";
+import { ManagerStepControls } from "@/components/portal/ManagerStepControls";
 import { ShipmentLotsList } from "@/components/portal/ShipmentLotsList";
 import { RequestedDocumentsPanel } from "@/components/portal/RequestedDocumentsPanel";
 import { TransactionDetailsCard } from "@/components/portal/TransactionDetailsCard";
@@ -202,6 +203,10 @@ export function TransactionWorkspaceTabs({
           isStaff={showStaffActions}
           workflowSteps={data.workflowSteps}
         />
+      ) : null}
+
+      {tab === "steps" && showCostSchedule && showStaffActions && !data.transaction.locked ? (
+        <ManagerStepControls transactionId={transactionId} steps={data.workflowSteps as never} onChanged={load} />
       ) : null}
 
       {tab === "workflow" ? (

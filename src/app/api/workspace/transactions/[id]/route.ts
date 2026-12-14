@@ -109,6 +109,8 @@ export async function GET(
         title: s.title,
         status: s.status,
         skipReason: s.skipReason,
+        forcedOpen: Boolean(s.forcedOpen),
+        override: s.override ? { action: s.override.action, reason: s.override.reason, at: s.override.at } : null,
       })),
       fisOnRecord,
       cisOnRecord,

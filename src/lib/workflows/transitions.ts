@@ -19,6 +19,8 @@ export type WorkflowStepDef = {
   title: string;
   status: StepStatus;
   skipReason?: string;
+  /** A manager opened this step out of order. */
+  forcedOpen?: boolean;
 };
 
 const COMPLETED: StepStatus[] = ["approved", "completed", "skipped"];
@@ -32,6 +34,7 @@ export function canOpenStep(steps: WorkflowStepDef[], stepKey: string): boolean 
   const idx = ordered.findIndex((s) => s.key === stepKey);
   if (idx < 0) return false;
   if (idx === 0) return true;
+  if (ordered[idx].forcedOpen) return true;
   return ordered.slice(0, idx).every((s) => isStepSatisfied(s.status));
 }
 

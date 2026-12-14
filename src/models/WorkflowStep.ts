@@ -22,6 +22,10 @@ export interface IWorkflowStep {
   ownerUserId?: Types.ObjectId;
   dueAt?: Date;
   skipReason?: string;
+  /** A manager opened this step out of order (with a recorded reason). */
+  forcedOpen?: boolean;
+  /** The last manager override: who, when, what and why. The full history is in the audit trail. */
+  override?: { action: "open" | "skip" | "reopen"; reason: string; byUserId: Types.ObjectId; at: Date };
   formData?: Record<string, unknown>;
   locked: boolean;
 }
@@ -57,6 +61,8 @@ const workflowStepSchema = new Schema<IWorkflowStep>(
     ownerUserId: { type: Schema.Types.ObjectId, ref: "User" },
     dueAt: { type: Date },
     skipReason: { type: String },
+    forcedOpen: { type: Boolean, default: false },
+    override: { type: Schema.Types.Mixed },
     formData: { type: Schema.Types.Mixed },
     locked: { type: Boolean, default: false },
   },

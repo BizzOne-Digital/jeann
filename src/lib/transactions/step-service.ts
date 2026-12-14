@@ -1,6 +1,7 @@
+import { Types } from "mongoose";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { writeAuditEvent } from "@/lib/audit/log";
-import { canOpenStep, canSkipStep, STAFF_COMPLETED_STEPS, type StepStatus, type WorkflowStepDef } from "@/lib/workflows/transitions";
+import { canOpenStep, canSkipStep, isStepSatisfied, STAFF_COMPLETED_STEPS, type StepStatus, type WorkflowStepDef } from "@/lib/workflows/transitions";
 import type { DocStepSide } from "@/lib/transactions/document-steps";
 import {
   checkDocumentAction,
@@ -36,6 +37,7 @@ export async function loadStepDefs(transactionId: unknown): Promise<WorkflowStep
     title: r.title,
     status: r.status as StepStatus,
     skipReason: r.skipReason,
+    forcedOpen: Boolean(r.forcedOpen),
   }));
 }
 
@@ -259,6 +261,75 @@ export async function assertSkipStepOne(input: {
  * is the staff's call. Only the steps listed in STAFF_COMPLETED_STEPS can be completed this way, and only when the
  * steps before them are done, so the workflow keeps its order.
  */
+
+export type OverrideAction = "open" | "skip" | "reopen";
+
+/**
+ * Manager control over the workflow, because no two transactions run the same way. A manager can open a step before
+ * the earlier ones are done, skip a step, or reopen a finished one. Each needs a written reason, and every change is
+ * written to the audit trail (and the last one is kept on the step itself).
+ */
+export async function overrideStep(input: {
+  transactionId: string;
+  stepKey: string;
+  action: OverrideAction;
+  reason: string;
+  actorUserId: string;
+}) {
+  const reason = (input.reason ?? "").trim();
+  if (reason.length < 8) throw new StepRuleError("A manager change needs a written reason (at least 8 characters).", 422);
+  await assertTransactionUnlocked(input.transactionId);
+  await tryConnectMongo();
+  const { Transaction, WorkflowStep } = await import("@/models");
+  const tx = await Transaction.findById(input.transactionId);
+  if (!tx) throw new StepRuleError("Transaction not found.", 404);
+  const step = await WorkflowStep.findOne({ transactionId: tx._id, key: input.stepKey });
+  if (!step) throw new StepRuleError("This transaction does not have that step.", 404);
+  const done = isStepSatisfied(step.status as StepStatus);
+  const before = { step: step.status, forcedOpen: Boolean(step.forcedOpen), currentStepKey: tx.currentStepKey, transactionStatus: tx.status };
+
+  if (input.action === "open") {
+    if (done) throw new StepRuleError("This step is already finished. Use reopen to work on it again.", 409);
+    if (step.status === "not_started") step.status = "ready";
+    step.forcedOpen = true;
+  } else if (input.action === "skip") {
+    if (done) throw new StepRuleError("This step is already finished.", 409);
+    step.status = "skipped";
+    step.skipReason = reason;
+    const next = await WorkflowStep.findOne({ transactionId: tx._id, order: step.order + 1 });
+    if (next && next.status === "not_started") {
+      next.status = "ready";
+      await next.save();
+    }
+    if (tx.currentStepKey === step.key && next) tx.currentStepKey = next.key;
+  } else {
+    if (!done) throw new StepRuleError("Only a finished or skipped step can be reopened.", 409);
+    step.status = "in_progress";
+    step.skipReason = undefined;
+    step.forcedOpen = true;
+    tx.currentStepKey = step.key;
+    if (tx.status === "completed") tx.status = "active";
+  }
+  step.override = { action: input.action, reason, byUserId: new Types.ObjectId(input.actorUserId), at: new Date() };
+  step.markModified("override");
+  await step.save();
+  await tx.save();
+
+  const after = { step: step.status, forcedOpen: Boolean(step.forcedOpen), currentStepKey: tx.currentStepKey, transactionStatus: tx.status };
+  await writeAuditEvent({
+    action: "workflow.step_override",
+    targetType: "transaction",
+    targetId: input.transactionId,
+    actorUserId: input.actorUserId,
+    organizationId: String(tx.organizationId),
+    reason,
+    before,
+    after,
+    metadata: { transactionId: input.transactionId, stepKey: input.stepKey, override: input.action },
+  });
+  return { stepKey: input.stepKey, status: step.status, forcedOpen: Boolean(step.forcedOpen), currentStepKey: tx.currentStepKey };
+}
+
 export async function completeStaffStep(input: {
   transactionId: string;
   stepKey: string;
