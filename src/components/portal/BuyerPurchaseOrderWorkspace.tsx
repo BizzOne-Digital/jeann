@@ -358,12 +358,12 @@ export function BuyerPurchaseOrderWorkspace({ initial, notices }: { initial?: Bu
               />
               {orderReference ? (
                 <p className="mt-2 text-sm font-normal normal-case tracking-normal text-[var(--navy)]">
-                  Your order number: <strong>{orderReference}</strong>
+                  Your Master Transaction ID: <strong>{orderReference}</strong>
                   {pickedProduct?.specificationName ? " (specification: " + pickedProduct.specificationName + ")" : ""}
                 </p>
               ) : (
                 <p className="mt-1 text-xs font-normal normal-case tracking-normal text-[var(--stone)]">
-                  Choose a product from the list. Its specification fills in and your order number is created.
+                  Choose a product from the list. Its specification fills in and your Master Transaction ID is created.
                 </p>
               )}
             </div>

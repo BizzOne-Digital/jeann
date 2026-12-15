@@ -50,7 +50,7 @@ type Props = {
 export function TransactionDetailsCard({ transaction, terms, showLcDeadline }: Props) {
   const allowed = new Set<string>(BUYER_TERMS_FIELDS);
   const rows: { label: string; value: string }[] = [
-    { label: "Transaction number", value: transaction.transactionNumber },
+    { label: "Master Transaction ID", value: transaction.transactionNumber },
     { label: "Where it is now", value: transaction.workflowLabel },
   ];
   if (transaction.createdAt) rows.push({ label: "Started", value: new Date(transaction.createdAt).toLocaleDateString() });

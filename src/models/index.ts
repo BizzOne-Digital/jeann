@@ -46,6 +46,8 @@ export * from "./ShipmentDocumentChecklist";
 export * from "./ShipmentDocumentRequirement";
 export * from "./TrackingReference";
 export * from "./TrackingCheck";
+export * from "./CarrierConnection";
+export * from "./CarrierBooking";
 export * from "./ShipmentTrackingEvent";
 export * from "./CustomsClearanceRecord";
 export * from "./DeliveryRecord";

@@ -72,6 +72,7 @@ const GROUPS: PortalLinkGroup[] = [
       { label: "Employees & Roles", href: "/admin/employees" },
       { label: "Approvals", href: "/admin/approvals" },
       { label: "Integrations", href: "/admin/integrations" },
+      { label: "Logistics companies", href: "/admin/carriers" },
       { label: "Global Settings", href: "/admin/settings" },
       { label: "Security", href: "/admin/security" },
       { label: "Audit Log", href: "/admin/audit" },

@@ -62,7 +62,7 @@ export function BuyerTransactionsList() {
       <div className="flex flex-wrap gap-3">
         <input
           className="field"
-          placeholder="Search by order number"
+          placeholder="Search by Master Transaction ID"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);

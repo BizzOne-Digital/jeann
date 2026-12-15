@@ -10,6 +10,7 @@ import { TransactionWorkflowActions } from "@/components/portal/TransactionWorkf
 import { AdminSevenSteps } from "@/components/portal/AdminSevenSteps";
 import { ManagerStepControls } from "@/components/portal/ManagerStepControls";
 import { DocumentVerificationPanel } from "@/components/portal/DocumentVerificationPanel";
+import { CarrierBookingsPanel } from "@/components/portal/CarrierBookingsPanel";
 import { ShipmentLotsList } from "@/components/portal/ShipmentLotsList";
 import { RequestedDocumentsPanel } from "@/components/portal/RequestedDocumentsPanel";
 import { TransactionDetailsCard } from "@/components/portal/TransactionDetailsCard";
@@ -291,7 +292,10 @@ export function TransactionWorkspaceTabs({
       ) : null}
 
       {tab === "shipments" ? (
-        <ShipmentLotsList detailBasePath={shipmentsBase} transactionId={transactionId} />
+        <div className="space-y-6">
+          <ShipmentLotsList detailBasePath={shipmentsBase} transactionId={transactionId} />
+          {showStaffActions && data.isInternal !== false ? <CarrierBookingsPanel transactionId={transactionId} /> : null}
+        </div>
       ) : null}
 
       {tab === "invoices" ? <BuyerInvoicesList transactionId={transactionId} /> : null}

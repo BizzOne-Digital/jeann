@@ -61,7 +61,7 @@ export function TransactionAuditTrail({ transactionId }: { transactionId: string
   return (
     <div className="grid gap-4">
       <div className="rounded border border-[var(--line)] bg-white p-4 text-sm">
-        <p><b>{master || "Order"}</b> - {total} event(s){verify ? "" : ""}</p>
+        <p>Master Transaction ID: <b>{master || "-"}</b> - {total} event(s){verify ? "" : ""}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input className={input} placeholder="Action contains..." value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })} />
           <input className={input} placeholder="Module (e.g. DOCUMENT)" value={f.module} onChange={(e) => setF({ ...f, module: e.target.value })} />

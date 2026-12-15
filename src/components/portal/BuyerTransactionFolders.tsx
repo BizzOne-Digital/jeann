@@ -122,7 +122,7 @@ export function BuyerTransactionFolders() {
       {folder !== "pending" ? (
         <input
           className="field max-w-xs"
-          placeholder="Search by order number"
+          placeholder="Search by Master Transaction ID"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -170,7 +170,7 @@ export function BuyerTransactionFolders() {
           <table className="min-w-full text-sm">
             <thead className="bg-[var(--surface)] text-left text-[var(--stone)]">
               <tr>
-                <th className="px-4 py-3">Order number</th>
+                <th className="px-4 py-3">Master Transaction ID</th>
                 <th className="px-4 py-3">Where it is now</th>
                 <th className="px-4 py-3">{folder === "closed" ? "Closed" : "Started"}</th>
                 <th className="px-4 py-3" />

@@ -154,7 +154,7 @@ export function BankingDocumentsPanel() {
     <div className="space-y-8">
       <p className="text-sm text-[var(--stone)]">
         Documents (steps 1-6), presentation packages and courier records for deals assigned to you. Each
-        document is identified by transaction number, step and type.
+        document is identified by Master Transaction ID, step and type.
       </p>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 

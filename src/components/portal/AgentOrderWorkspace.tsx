@@ -79,7 +79,7 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
   return (
     <div className="space-y-6">
       <section className="rounded-lg border border-[var(--line)] bg-white p-5">
-        <p className="text-sm text-[var(--stone)]">Order number</p>
+        <p className="text-sm text-[var(--stone)]">Master Transaction ID</p>
         <p className="text-xl font-semibold">{view.transaction.transactionNumber}</p>
         <p className="mt-1 text-sm">Stage: {view.transaction.workflowLabel}</p>
       </section>
