@@ -200,24 +200,28 @@ export async function reviewBuyerRequest(input: {
   // A draft is still the buyer's own work in progress. Staff review requests the buyer has submitted.
   if (doc.status === "draft") throw new Error("not_submitted");
 
+  // The decision is written with a targeted update, not by saving the whole document: a request created by an older
+  // version of the platform must never be blocked by an unrelated old field failing validation.
+  const set: Record<string, unknown> = {};
+  const unset: Record<string, 1> = {};
   switch (input.action) {
     case "qualify":
-      doc.status = "qualified";
-      doc.reviewComments = input.comment;
+      set.status = "qualified";
+      if (input.comment !== undefined) set.reviewComments = input.comment;
       break;
     case "decline":
       if (!input.reason?.trim()) throw new Error("reason_required");
-      doc.status = "declined";
-      doc.declineReason = input.reason;
+      set.status = "declined";
+      set.declineReason = input.reason;
       break;
     case "more_info":
       if (!input.comment?.trim()) throw new Error("comment_required");
-      doc.status = "more_information_required";
-      doc.reviewComments = input.comment;
-      doc.lockedAt = undefined;
+      set.status = "more_information_required";
+      set.reviewComments = input.comment;
+      unset.lockedAt = 1;
       break;
     case "spam":
-      doc.status = "spam";
+      set.status = "spam";
       break;
     case "convert":
       if (doc.status !== "qualified") throw new Error("must_be_qualified");
@@ -226,7 +230,10 @@ export async function reviewBuyerRequest(input: {
       throw new Error("invalid_action");
   }
 
-  await doc.save();
+  if (Object.keys(set).length || Object.keys(unset).length) {
+    await PurchaseRequest.updateOne({ _id: doc._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) });
+    Object.assign(doc, set);
+  }
 
   // A request that an agent or broker brought: they see the decision on their own submission.
   if (doc.agentDealId) {

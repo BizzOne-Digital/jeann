@@ -45,14 +45,19 @@ export async function POST(
       transactionId = String(tx._id);
     }
 
-    await writeAuditEvent({
-      action: `buyer_request.${body.action}`,
-      targetType: "purchase_request",
-      targetId: id,
-      actorUserId: auth.ctx.userId,
-      ...meta,
-      metadata: { transactionId },
-    });
+    // The decision is already saved. A problem writing the audit record is logged but must never turn the decision into an error.
+    try {
+      await writeAuditEvent({
+        action: `buyer_request.${body.action}`,
+        targetType: "purchase_request",
+        targetId: id,
+        actorUserId: auth.ctx.userId,
+        ...meta,
+        metadata: { transactionId },
+      });
+    } catch (auditError) {
+      console.error("[audit] could not record buyer request decision", id, body.action, auditError);
+    }
 
     return NextResponse.json({
       ok: true,
