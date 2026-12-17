@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { DocumentFillForm } from "@/components/portal/DocumentFillForm";
 
 type Doc = {
   id: string;
@@ -140,6 +141,20 @@ const SUPPLIER_STEPS: StepDef[] = [
   },
 ];
 
+/** Documents Finekarts staff fill in and generate inside the step: the document's own skeleton with its red parts. */
+const FILL_TYPES: Record<Variant, Record<number, { value: string; label: string }[]>> = {
+  buyer: {
+    1: [{ value: "sco", label: "SCO" }, { value: "fco", label: "FCO" }],
+    4: [{ value: "spa", label: "PSA / SPA" }, { value: "proposed_lc_wording", label: "LC wording" }],
+    7: [{ value: "proforma_invoice", label: "Proforma Invoice" }],
+    8: [{ value: "commercial_invoice", label: "Commercial Invoice" }],
+  },
+  supplier: {
+    2: [{ value: "icpo", label: "ICPO" }],
+    9: [{ value: "commercial_invoice", label: "Commercial Invoice" }],
+  },
+};
+
 /** Document types an external supplier may upload (mirrors the server rule). */
 const SUPPLIER_EXTERNAL_UPLOAD = ["sco", "fco", "spa", "proposed_lc_wording", "proforma_invoice", "passport_copy", "loi", "other"];
 
@@ -204,6 +219,7 @@ export function AdminSevenSteps({
   const [busy, setBusy] = useState(false);
   const [signDocId, setSignDocId] = useState<string | null>(null);
   const [signerName, setSignerName] = useState("");
+  const [fillOpen, setFillOpen] = useState<string | null>(null);
 
   /** Finekarts signs and stamps the PSA: upload the signed copy and record who signed. */
   async function signDoc(e: FormEvent<HTMLFormElement>, d: Doc) {
@@ -329,7 +345,7 @@ export function AdminSevenSteps({
     <div className="space-y-3">
       <p className="text-sm text-[var(--stone)]">
         {variant === "supplier" ? "Stage 2, the supplier portal: Finekarts is the buyer. The nine steps that complete the purchase order of stage 1." : "Stage 1, the buyer portal: Finekarts is the supplier. The eight steps of the workflow, the same ones the buyer reads as the trade procedure in the SCO or FCO."} At each step you can upload and download documents.
-        The PSA can be signed here. Generating and sending documents are done from the Documents tab.
+        Open a document's own form inside the step to fill the red parts and see the whole document before it is generated. Approving and sending are done from the Documents tab.
       </p>
       {isLocked ? (
         <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -430,6 +446,25 @@ export function AdminSevenSteps({
                       ))}
                     </ul>
                   )}
+                  {isStaff && !isLocked && (FILL_TYPES[variant][step.n] ?? []).length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        {(FILL_TYPES[variant][step.n] ?? []).map((t) => {
+                          const k = step.n + ":" + t.value;
+                          return (
+                            <button key={k} type="button" className="btn btn-secondary text-xs" onClick={() => setFillOpen(fillOpen === k ? null : k)}>
+                              {fillOpen === k ? "Close " : "Fill in "}{t.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {(FILL_TYPES[variant][step.n] ?? []).map((t) =>
+                        fillOpen === step.n + ":" + t.value ? (
+                          <DocumentFillForm key={t.value} transactionId={transactionId} documentType={t.value} title={t.label} onChanged={onChanged} />
+                        ) : null,
+                      )}
+                    </div>
+                  ) : null}
                   {!isLocked && uploadTypes.length > 0 ? (
                     <form onSubmit={(e) => upload(e, step)} className="flex flex-wrap items-center gap-2">
                       <select name="type" className="field">
@@ -445,7 +480,7 @@ export function AdminSevenSteps({
                       </button>
                       {isStaff ? (
                         <button type="button" className="btn btn-secondary text-xs" onClick={onOpenDocuments}>
-                          Sign, generate or send
+                          Approve, send or sign (Documents tab)
                         </button>
                       ) : null}
                     </form>

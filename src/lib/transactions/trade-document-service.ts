@@ -11,8 +11,8 @@ import { defaultStepForDocument, stepNumberFor, documentFilename } from "@/lib/t
 import { advanceForDocumentEvent, loadStepDefs } from "@/lib/transactions/step-service";
 import { getPortalNotices } from "@/lib/content/portal-notices-server";
 import type { DocumentVersionStatus } from "@/models/DocumentVersion";
-import { findPublishedTemplate } from "@/lib/contracts/template-service";
-import { placeholderValues, renderTemplateLines, renderTemplateRich, wrapLine } from "@/lib/contracts/template-merge";
+import { findPublishedTemplate, seedMissingDefaultTemplates } from "@/lib/contracts/template-service";
+import { PLACEHOLDER_LABELS, placeholderValues, renderTemplateLines, renderTemplateRich, wrapLine } from "@/lib/contracts/template-merge";
 import { lcDeadlineLabel, missingPsaClauses, normalizeLcDeadlineHours, PROFORMA_DEADLINE_CLAUSE, resolveLcDeadline } from "@/lib/contracts/psa-terms";
 import { embedRichFonts, renderRichText } from "@/lib/documents/rich-text-pdf";
 import { loadCompanyImage } from "@/lib/documents/signature-image";
@@ -323,6 +323,49 @@ export async function loadDocumentWording(documentId: string, extra: Record<stri
   const values = placeholderValues(data, { transactionNumber: tx?.transactionNumber ?? "" });
   if (!values.buyerSignature) values.buyerSignature = side === "supplier" ? "[signature]" : "____________________";
   return { wording: renderTemplateRich(template.bodyBlocks, values), edited: false };
+}
+
+/**
+ * The skeleton of a document for the fill-in form inside a workflow step: the template's blocks, the values already known
+ * for this transaction (prefilled, or saved on the last version) and the label of each field. When no template has been
+ * published yet, the standard ones are loaded first, so the form is never empty.
+ */
+export async function loadDocumentForm(transactionId: string, documentType: string) {
+  await tryConnectMongo();
+  const { Transaction, Document, DocumentVersion } = await import("@/models");
+  const tx = await Transaction.findById(transactionId).select("side transactionNumber").lean();
+  if (!tx) return null;
+  const side = tx.side === "supplier" ? "supplier" : "buyer";
+  let template = await findPublishedTemplate(documentType, side);
+  let loadedDefaults = false;
+  if (!template) {
+    await seedMissingDefaultTemplates();
+    template = await findPublishedTemplate(documentType, side);
+    loadedDefaults = Boolean(template);
+  }
+  if (!template) return { templateMissing: true as const, documentType, side };
+  const existing = await Document.findOne({ transactionId: tx._id, documentType, deletedAt: null }).sort({ createdAt: -1 }).lean();
+  const latest = existing ? await DocumentVersion.findOne({ documentId: existing._id }).sort({ version: -1 }).select("structuredData").lean() : null;
+  const saved = (latest?.structuredData ?? {}) as Record<string, unknown>;
+  const prefill = await buildDocumentPrefill(transactionId, documentType);
+  const data: Record<string, unknown> = { ...prefill };
+  for (const [k, v] of Object.entries(saved)) {
+    if (!k.startsWith("_") && v !== undefined && v !== null && v !== "") data[k] = v;
+  }
+  const values = placeholderValues(data, { transactionNumber: tx.transactionNumber ?? "" });
+  if (!values.buyerSignature) values.buyerSignature = side === "supplier" ? "[signature]" : "____________________";
+  return {
+    templateMissing: false as const,
+    documentType,
+    side,
+    loadedDefaults,
+    templateKey: template.key,
+    templateVersion: template.version,
+    blocks: template.bodyBlocks.map((b, i) => ({ type: b.type, content: b.content, order: b.order ?? i })),
+    values,
+    labels: PLACEHOLDER_LABELS,
+    documentId: existing ? String(existing._id) : undefined,
+  };
 }
 
 /** Approval produces a clean (non-draft) PDF version so the version that is sent carries no DRAFT stamp. */
