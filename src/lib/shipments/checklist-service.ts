@@ -1,9 +1,10 @@
 import { Types } from "mongoose";
+import { MATRIX_NEW_TYPES } from "@/lib/shipments/document-matrix";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { notifyChecklistLocked } from "@/lib/shipments/notifications";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 
-export const SHIPPING_DOCUMENT_CATALOGUE = {
+const BASE_SHIPPING_DOCUMENTS = {
   ocean_bill_of_lading: "Ocean Bill of Lading",
   air_waybill: "Air Waybill",
   sea_waybill: "Sea Waybill",
@@ -41,9 +42,10 @@ export const SHIPPING_DOCUMENT_CATALOGUE = {
   other: "Other",
 } as const;
 
-export const SHIPPING_DOCUMENT_TYPES = Object.keys(
-  SHIPPING_DOCUMENT_CATALOGUE,
-) as (keyof typeof SHIPPING_DOCUMENT_CATALOGUE)[];
+/** The base list plus the documents of the client's Commodity Trade Document Matrix. */
+export const SHIPPING_DOCUMENT_CATALOGUE: Record<string, string> = { ...BASE_SHIPPING_DOCUMENTS, ...MATRIX_NEW_TYPES };
+
+export const SHIPPING_DOCUMENT_TYPES: string[] = Object.keys(SHIPPING_DOCUMENT_CATALOGUE);
 
 export async function createShipmentChecklist(input: {
   shipmentLotId: string;

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { endBuyerRuleFor, issuerLabels, matrixFor } from "@/lib/shipments/document-matrix";
 import { z } from "zod";
 import { Types } from "mongoose";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
@@ -56,7 +57,18 @@ export async function GET() {
     const { DocumentRequirementTemplate } = await import("@/models");
     const templates = await DocumentRequirementTemplate.find({ active: true }).sort({ name: 1 }).limit(200).lean();
     return NextResponse.json({
-      catalogue: Object.entries(SHIPPING_DOCUMENT_CATALOGUE).map(([type, label]) => ({ type, label })),
+      catalogue: Object.entries(SHIPPING_DOCUMENT_CATALOGUE).map(([type, label]) => {
+        const m = matrixFor(type);
+        if (!m) return { type, label };
+        // The confidentiality and LC notes describe how Finekarts handles the intermediary position: staff only.
+        return {
+          type,
+          label,
+          issuedBy: issuerLabels(m),
+          timing: m.timing,
+          ...(auth.ctx.isInternal ? { lcRequirement: m.lcRequirement, confidentiality: m.confidentiality, endBuyer: endBuyerRuleFor(type) } : {}),
+        };
+      }),
       templates: templates.map((t) => ({
         id: String(t._id),
         name: t.name,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const TYPES: { key: string; label: string }[] = [
   { key: "ocean_bill_of_lading", label: "Ocean Bill of Lading (starts the tracking)" },
@@ -13,6 +13,8 @@ const TYPES: { key: string; label: string }[] = [
   { key: "customs_import_declaration", label: "Customs Import Declaration" },
 ];
 
+type CatalogueEntry = { type: string; label: string; issuedBy?: string; timing?: string; lcRequirement?: string; confidentiality?: string; endBuyer?: string };
+
 /** Upload a shipping document for this shipment. A Bill of Lading with its number starts the tracking. */
 export function ShippingDocumentUpload({ lotId, canStartTracking, onDone }: { lotId: string; canStartTracking: boolean; onDone?: () => void }) {
   const [type, setType] = useState("commercial_invoice");
@@ -20,6 +22,17 @@ export function ShippingDocumentUpload({ lotId, canStartTracking, onDone }: { lo
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isBl = type === "ocean_bill_of_lading";
+  const [catalogue, setCatalogue] = useState<CatalogueEntry[]>([]);
+
+  // The full list of documents with who issues each, from the client's document matrix.
+  useEffect(() => {
+    fetch("/api/shipments/checklists", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && Array.isArray(j.catalogue) && setCatalogue(j.catalogue))
+      .catch(() => undefined);
+  }, []);
+  const options = catalogue.length ? catalogue.filter((c) => c.type !== "other").map((c) => ({ key: c.type, label: c.type === "ocean_bill_of_lading" ? "Ocean Bill of Lading (starts the tracking)" : c.label })) : TYPES;
+  const info = catalogue.find((c) => c.type === type);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -48,10 +61,20 @@ export function ShippingDocumentUpload({ lotId, canStartTracking, onDone }: { lo
       <label className="sm:col-span-2">
         <span className="text-[var(--stone)]">Document type</span>
         <select className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5" value={type} onChange={(ev) => setType(ev.target.value)}>
-          {TYPES.filter((t) => t.key !== "ocean_bill_of_lading" || canStartTracking).map((t) => (
+          {options.filter((t) => t.key !== "ocean_bill_of_lading" || canStartTracking).map((t) => (
             <option key={t.key} value={t.key}>{t.label}</option>
           ))}
         </select>
+        {info?.issuedBy ? (
+          <span className="mt-1 block text-xs text-[var(--stone)]">
+            Issued by: {info.issuedBy}. When: {info.timing}.
+            {info.lcRequirement ? <> LC: {info.lcRequirement}.</> : null}
+            {info.confidentiality ? <> Handling: {info.confidentiality}.</> : null}
+          </span>
+        ) : null}
+        {info?.endBuyer && info.endBuyer !== "allowed" ? (
+          <span className="mt-1 block text-xs font-medium text-amber-800">The end buyer never sees this document on the platform.</span>
+        ) : null}
       </label>
       <label className="sm:col-span-2">
         <span className="text-[var(--stone)]">Title</span>

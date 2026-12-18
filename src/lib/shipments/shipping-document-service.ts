@@ -4,6 +4,7 @@ import { getStorageProvider } from "@/lib/storage";
 import { checksumBuffer, validateKybUpload } from "@/lib/files/kyb-upload";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { tryConnectMongo } from "@/lib/db/mongoose";
+import { endBuyerRuleFor } from "@/lib/shipments/document-matrix";
 import {
   submitDocumentRevision,
   reviewDocumentRevision,
@@ -58,7 +59,8 @@ export async function uploadShippingDocument(input: {
       shippingDocumentType: input.shippingDocumentType,
       category: "shipping",
       title: input.title,
-      buyerVisible: input.buyerVisible ?? false,
+      // The client's matrix: a document marked "never" or restricted for the end buyer is hidden from the buyer, whatever was asked.
+      buyerVisible: endBuyerRuleFor(input.shippingDocumentType) === "allowed" ? (input.buyerVisible ?? false) : false,
       supplierVisible: input.supplierVisible ?? false,
       bankingVisible: input.bankingVisible ?? false,
       internalOnly: false,
