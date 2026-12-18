@@ -27,6 +27,7 @@ const GROUPS: PortalLinkGroup[] = [
     links: [
       { label: "Buyer Organizations", href: "/admin/buyers" },
       { label: "Supplier Organizations", href: "/admin/suppliers" },
+      { label: "Agents, Brokers and Suppliers (review)", href: "/admin/organizations" },
       { label: "Supplier Offers", href: "/admin/supplier-offers" },
       { label: "Invitations", href: "/admin/invitations" },
       { label: "Agent Submissions", href: "/admin/agent-deals" },

@@ -82,6 +82,8 @@ export function canAccessTradingFunctions(input: {
 export function requiredTermsKeysFor(orgType: string | undefined): string[] | null {
   if (orgType === "buyer") return ["buyer_portal_terms", "privacy_notice", "confidentiality_agreement"];
   if (orgType === "supplier") return ["supplier_portal_terms", "privacy_notice", "confidentiality_agreement"];
+  // Agents and brokers are not shown the buyer or supplier portal terms, so they accept the two shared documents only.
+  if (orgType === "agent" || orgType === "broker") return ["privacy_notice", "confidentiality_agreement"];
   return null;
 }
 

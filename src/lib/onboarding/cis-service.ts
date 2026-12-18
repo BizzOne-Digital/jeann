@@ -55,11 +55,15 @@ export async function getOrCreateDraftCis(organizationId: string) {
   }
 
   if (!latest) {
+    // An organization created by an invitation (agent, broker, supplier) has no profile yet. The draft starts from the
+    // legal name already on the organization, because the profile requires a legal name from the first save.
+    const { Organization } = await import("@/models");
+    const org = await Organization.findById(organizationId).select("legalName").lean();
     return CisProfile.create({
       organizationId: orgOid,
       version: 1,
       status: "draft",
-      legalName: "",
+      legalName: org?.legalName?.trim() || "Company name pending",
       representatives: [],
       contacts: [],
       addresses: [],
@@ -133,9 +137,10 @@ export async function submitCisProfile(input: {
   if (!draft.addresses?.length) throw new Error("incomplete_cis");
 
   if (input.requireDocuments !== false) {
+    // Documents stay with the organization. After the admin asks for changes a new profile version starts, and the
+    // applicant must not have to upload everything again just to resubmit.
     const docCount = await KybDocument.countDocuments({
       organizationId: new Types.ObjectId(input.organizationId),
-      cisProfileId: draft._id,
       deletedAt: null,
     });
     if (docCount === 0) throw new Error("documents_required");

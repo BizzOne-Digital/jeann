@@ -16,6 +16,44 @@ const reviewSchema = z.object({
   kybOverrideReason: z.string().trim().max(2000).optional(),
 });
 
+const APPLICANT_MESSAGE: Record<string, { title: string; body: string } | undefined> = {
+  request_changes: { title: "Changes needed on your company profile", body: "Finekarts asked you to change something in your company profile." },
+  approve: { title: "Your company profile is approved", body: "Your company profile was approved. Your account is active." },
+  reject: { title: "Your company profile was not approved", body: "Finekarts could not approve your company profile." },
+};
+
+/** Tells the people on the account what the admin decided, in the portal and by email. A failure here never undoes the decision. */
+async function notifyApplicant(organizationId: string, action: string, words?: string) {
+  const message = APPLICANT_MESSAGE[action];
+  if (!message) return;
+  try {
+    const { Types } = await import("mongoose");
+    const { Organization, OrganizationMembership, User } = await import("@/models");
+    const { notifyUser } = await import("@/lib/notifications/service");
+    const org = await Organization.findById(organizationId).select("type").lean();
+    const memberships = await OrganizationMembership.find({
+      organizationId: new Types.ObjectId(organizationId),
+      status: "active",
+      deletedAt: null,
+    }).lean();
+    const users = await User.find({ _id: { $in: memberships.map((m) => m.userId) }, deletedAt: null }).lean();
+    const text = words ? `${message.body}\n\n${words}` : message.body;
+    for (const user of users) {
+      await notifyUser({
+        userId: user._id,
+        organizationId,
+        type: `organization_${action}`,
+        title: message.title,
+        body: text,
+        href: org?.type ? `/portal/${org.type}` : undefined,
+        email: user.email ? { to: user.email, subject: message.title, text } : undefined,
+      });
+    }
+  } catch (error) {
+    console.error("[admin/organizations/review] applicant notification failed", error);
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -55,6 +93,8 @@ export async function POST(
         kybOverrideReason: result.kybOverridden ? parsed.data.kybOverrideReason : undefined,
       },
     });
+
+    await notifyApplicant(organizationId, parsed.data.action, parsed.data.comment ?? parsed.data.reason);
 
     return NextResponse.json({ ok: true });
   } catch (error) {
