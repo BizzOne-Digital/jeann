@@ -7,6 +7,7 @@ import { PortalPage } from "@/components/portal/PortalPage";
 import { AdminBuyerReview } from "@/components/admin/AdminBuyerReview";
 import { AdminKybPanel } from "@/components/admin/AdminKybPanel";
 import { BuyerCisPdfDownload } from "@/components/portal/BuyerCisPdfDownload";
+import { OrganizationProfileSummary } from "@/components/admin/OrganizationProfileSummary";
 import { loadStaffKybView } from "@/lib/kyb/kyb-service";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,9 @@ export default async function AdminBuyerDetailPage({
           createdAt: item.createdAt ? new Date(item.createdAt).toLocaleString() : null,
         }))}
       />
+      <div className="mt-8">
+        <OrganizationProfileSummary organizationId={id} />
+      </div>
       <div className="mt-8">
         <BuyerCisPdfDownload />
       </div>

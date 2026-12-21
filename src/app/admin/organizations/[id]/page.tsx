@@ -5,6 +5,7 @@ import { tryConnectMongo } from "@/lib/db/mongoose";
 import { PortalPage } from "@/components/portal/PortalPage";
 import { AdminOrganizationReview } from "@/components/admin/AdminOrganizationReview";
 import { AdminKybPanel } from "@/components/admin/AdminKybPanel";
+import { OrganizationProfileSummary } from "@/components/admin/OrganizationProfileSummary";
 import { loadStaffKybView } from "@/lib/kyb/kyb-service";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,7 @@ export default async function AdminOrganizationPage({ params }: { params: Promis
             </ul>
           )}
         </div>
+        <OrganizationProfileSummary organizationId={id} />
         <AdminOrganizationReview
           organizationId={id}
           cisProfileId={cis ? String(cis._id) : null}
