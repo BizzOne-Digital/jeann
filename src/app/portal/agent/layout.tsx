@@ -9,7 +9,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
   return (
     <PortalAppShell>
       <div className="portal-shell md:flex">
-        <Sidebar title="Agent portal" links={[
+        <Sidebar title="Buying portal: Agent" links={[
             { href: "/portal/agent", label: "Submissions" },
             { href: "/portal/agent/company-details", label: "Company details" },
           ]} />

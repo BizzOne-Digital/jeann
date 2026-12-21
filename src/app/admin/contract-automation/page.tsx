@@ -88,7 +88,7 @@ export default async function ContractAutomationPage() {
         {(["buyer", "supplier"] as ContractSide[]).map((side) => (
           <section key={side} className="rounded-lg border border-[var(--line)] bg-white p-5">
             <h2 className="font-semibold text-[var(--navy)]">
-              {side === "buyer" ? "Buyer portal (Finekarts sells)" : "Supplier portal (Finekarts buys)"}
+              {side === "buyer" ? "Buying portal (Finekarts sells)" : "Selling portal (Finekarts buys)"}
             </h2>
             <ol className="mt-4 space-y-4">
               {contractFlow(side).map((step) => (

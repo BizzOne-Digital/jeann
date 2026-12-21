@@ -54,7 +54,7 @@ export async function GET(
         id: String(t._id),
         number: t.transactionNumber,
         stage,
-        portal: stage === 1 ? "Buyer portal" : "Supplier portal",
+        portal: stage === 1 ? "Buying portal" : "Selling portal",
         role: stage === 1 ? "Finekarts sells" : "Finekarts buys",
         statusLabel: procurement
           ? (PROCUREMENT_STATUS_LABELS[t.workflowStatus] ?? t.workflowStatus)

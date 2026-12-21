@@ -57,7 +57,7 @@ export default async function AdminBuyerRequestPage({ params }: { params: Promis
             <Row label="Attachments" value={r.attachments?.length ? `${r.attachments.length} file(s)` : undefined} />
             <Row label="Submitted as" value={(r.submissionKind ?? "").replace(/_/g, " ")} />
             <Row label="Supplier the broker introduced (managers only)" value={[deal?.supplierCompanyName, deal?.supplierContactName].filter(Boolean).join(" · ")} />
-            <Row label="Came from" value={r.channel === "agent" ? "Agent portal" : r.channel === "broker" ? "Broker portal" : "Buyer portal"} />
+            <Row label="Came from" value={r.channel === "agent" ? "Buying portal: Agent" : r.channel === "broker" ? "Buying portal: Broker" : "Buying portal: Buyer"} />
           </dl>
           {r.agentDealId ? (
             <p className="mt-3 text-sm">

@@ -153,8 +153,8 @@ export function AdminStepTemplatesManager() {
                 value={doc.side}
                 onChange={(e) => setDoc({ ...doc, side: e.target.value as DocTpl["side"] })}
               >
-                <option value="buyer">Buyer portal</option>
-                <option value="supplier">Supplier portal</option>
+                <option value="buyer">Buying portal</option>
+                <option value="supplier">Selling portal</option>
               </select>
               <select
                 className="field"
@@ -312,8 +312,8 @@ export function AdminStepTemplatesManager() {
                 value={wf.side}
                 onChange={(e) => setWf({ ...wf, side: e.target.value as WfTpl["side"] })}
               >
-                <option value="buyer">Buyer portal</option>
-                <option value="supplier">Supplier portal</option>
+                <option value="buyer">Buying portal</option>
+                <option value="supplier">Selling portal</option>
               </select>
             </div>
             {wf.steps.map((s, i) => (

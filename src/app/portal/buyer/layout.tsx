@@ -65,7 +65,7 @@ export default async function BuyerLayout({ children }: { children: React.ReactN
   return (
     <PortalAppShell>
       <div className="portal-shell md:flex">
-        <Sidebar title="Buyer portal" links={fullLinks} />
+        <Sidebar title="Buying portal: Buyer" links={fullLinks} />
         <main className="min-w-0 w-full max-w-full flex-1 overflow-x-clip p-4 sm:p-6 md:p-10">
           <div className="mb-6">
             <BuyerProfileMaintenanceNotice />

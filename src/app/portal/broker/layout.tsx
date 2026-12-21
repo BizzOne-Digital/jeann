@@ -9,7 +9,7 @@ export default async function BrokerLayout({ children }: { children: React.React
   return (
     <PortalAppShell>
       <div className="portal-shell md:flex">
-        <Sidebar title="Broker portal" links={[
+        <Sidebar title="Buying portal: Broker" links={[
             { href: "/portal/broker", label: "Submissions" },
             { href: "/portal/broker/company-details", label: "Company details" },
           ]} />

@@ -10,7 +10,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
     <PortalAppShell>
       <div className="portal-shell md:flex">
         <Sidebar
-          title="Supplier portal"
+          title="Selling portal: Supplier"
           links={[
             { href: "/portal/supplier", label: "Dashboard" },
             { href: "/portal/supplier/offers", label: "Trade offers" },
