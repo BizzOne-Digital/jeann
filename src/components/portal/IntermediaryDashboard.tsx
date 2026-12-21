@@ -116,7 +116,12 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
                         {d.note ? <span className="mt-1 block whitespace-pre-line text-xs text-[var(--stone)]">Finekarts: {d.note}</span> : null}
                         {d.status === "more_information_required" ? <AgentDealReplyForm kind={kind} dealId={d.id} /> : null}
                       </td>
-                      <td className="px-4 py-3">{d.date}</td>
+                      <td className="px-4 py-3">
+                        {d.date}
+                        <a className="mt-1 block text-xs underline" href={`/api/portal/${kind}/deals/${d.id}/file`}>
+                          Download my copy
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

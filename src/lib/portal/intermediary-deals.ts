@@ -17,6 +17,17 @@ import { openRequestFromIntermediaryDeal } from "@/lib/transactions/intermediary
  */
 export type IntermediaryKind = "agent" | "broker";
 
+/**
+ * A stored file read with .lean() comes back as a BSON Binary, and Buffer.from(binary) is an empty buffer, so the download
+ * was a 0-byte file. This returns the real bytes from either a Buffer or a Binary.
+ */
+export function storedFileBytes(value: unknown): Buffer {
+  if (Buffer.isBuffer(value)) return value;
+  const inner = (value as { buffer?: unknown } | null | undefined)?.buffer;
+  if (inner) return Buffer.from(inner as ArrayBuffer | Uint8Array);
+  return Buffer.from(value as Uint8Array);
+}
+
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXT = [".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"];
 
@@ -250,6 +261,49 @@ export async function submitIntermediaryDeal(request: NextRequest, kind: Interme
     });
 
     return NextResponse.json({ ok: true, id: String(doc._id), reference });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
+ * The agent or broker downloads the copy of a document their own organization submitted (the file as it was sent to
+ * Finekarts). Only deals of their own organization and their own portal can be downloaded; every download is recorded.
+ */
+export async function downloadIntermediaryDealFile(kind: IntermediaryKind, id: string) {
+  try {
+    const auth = await requireApiAuth({ permissions: `${kind}:access` });
+    if ("error" in auth) return auth.error;
+    const orgId = organizationIdFor(kind, auth.ctx);
+    if (!orgId) return NextResponse.json({ error: `No ${kind} organization.` }, { status: 403 });
+    const { Types } = await import("mongoose");
+    if (!Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
+    await tryConnectMongo();
+    const { AgentDeal } = await import("@/models");
+    const deal = await AgentDeal.findOne({ _id: id, agentOrganizationId: orgId, channel: kind })
+      .select("+fileData filename mimeType reference")
+      .lean();
+    if (!deal?.fileData) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
+    await writeAuditEvent({
+      action: "intermediary_deal.file_downloaded",
+      targetType: "agent_deal",
+      targetId: id,
+      actorUserId: auth.ctx.userId,
+      result: "success",
+      metadata: { kind, reference: deal.reference },
+    });
+    const bytes = storedFileBytes(deal.fileData);
+    const safeName = String(deal.filename).replace(/[^\w.\- ]+/g, "_");
+    return new NextResponse(new Uint8Array(bytes), {
+      headers: {
+        "Content-Type": deal.mimeType || "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${safeName}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      },
+    });
   } catch (error) {
     return handleApiError(error);
   }

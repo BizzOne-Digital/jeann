@@ -1202,3 +1202,124 @@ export async function getDocumentDownloadUrl(input: {
 
   return { url, filename: version.originalFilename ?? doc.title };
 }
+
+// ---- The account holder's form: fill the red parts that are theirs, preview, submit, download a copy ----
+
+export class HolderFormError extends Error {
+  constructor(public code: "not_fillable" | "read_only" | "missing" | "not_found", message: string, public missing: string[] = []) {
+    super(message);
+  }
+}
+
+/**
+ * The document as the account holder sees it: the whole wording as blocks, the values known now, the labels, and which red
+ * parts are theirs. Black text and Finekarts' own red parts are never offered for editing.
+ */
+export async function loadHolderForm(documentId: string) {
+  await tryConnectMongo();
+  const { Transaction, Document, DocumentVersion } = await import("@/models");
+  const doc = await Document.findById(documentId).lean();
+  if (!doc || doc.deletedAt || !doc.transactionId) throw new HolderFormError("not_found", "Document not found.");
+  const { holderFieldsOf, isHolderFillable } = await import("@/lib/documents/holder-form");
+  const tx = await Transaction.findById(doc.transactionId).select("side transactionNumber").lean();
+  if (!tx) throw new HolderFormError("not_found", "Document not found.");
+  const side = tx.side === "supplier" ? "supplier" : "buyer";
+  let template = await findPublishedTemplate(doc.documentType, side);
+  if (!template) {
+    await seedMissingDefaultTemplates();
+    template = await findPublishedTemplate(doc.documentType, side);
+  }
+  if (!template) throw new HolderFormError("not_found", "This document has no wording yet.");
+  const latest = await DocumentVersion.findOne({ documentId: doc._id }).sort({ version: -1 }).select("structuredData").lean();
+  const saved = (latest?.structuredData ?? {}) as Record<string, unknown>;
+  const edited = Boolean(saved._wordingEdited);
+  const prefill = await buildDocumentPrefill(String(doc.transactionId), doc.documentType);
+  const data: Record<string, unknown> = { ...prefill };
+  for (const [k, v] of Object.entries(saved)) {
+    if (!k.startsWith("_") && v !== undefined && v !== null && v !== "") data[k] = v;
+  }
+  const values = placeholderValues(data, { transactionNumber: tx.transactionNumber ?? "" });
+  if (!values.buyerSignature) values.buyerSignature = "____________________";
+  const blocks = template.bodyBlocks.map((b, i) => ({ type: b.type, content: b.content, order: b.order ?? i }));
+  const fields = holderFieldsOf(blocks, PLACEHOLDER_LABELS);
+  const fillable = isHolderFillable(doc.documentType) && !edited;
+  return {
+    documentId: String(doc._id),
+    transactionId: String(doc.transactionId),
+    transactionNumber: tx.transactionNumber ?? "",
+    title: doc.title,
+    documentType: doc.documentType,
+    fillable,
+    readOnlyReason: fillable
+      ? ""
+      : edited
+        ? "Finekarts edited the wording of this document by hand, so it can only be read here."
+        : "This document is completed by Finekarts. You can read it and download it.",
+    blocks,
+    values,
+    labels: PLACEHOLDER_LABELS,
+    fields,
+  };
+}
+
+/** The copies the account holder submitted (any user of the same organization) and the ones Finekarts released to them. */
+export async function listHolderCopies(documentId: string, organizationUserIds: string[]) {
+  await tryConnectMongo();
+  const { DocumentVersion } = await import("@/models");
+  const versions = await DocumentVersion.find({ documentId: new Types.ObjectId(documentId) }).sort({ version: -1 }).lean();
+  const mine = new Set(organizationUserIds);
+  return versions
+    .filter((v) => mine.has(String(v.uploadedBy)) || ["sent", "signed"].includes(String(v.status)))
+    .map((v) => ({
+      id: String(v._id),
+      version: v.version,
+      status: String(v.status),
+      createdAt: v.createdAt,
+      submittedAt: v.submittedAt ?? null,
+      byYou: mine.has(String(v.uploadedBy)),
+    }));
+}
+
+/**
+ * Submit: only the account holder's own keys are accepted, every one of them must be filled, then a new version of the
+ * document is generated with the whole wording and handed to Finekarts for review. Nothing else in the document changes.
+ */
+export async function submitHolderForm(input: { documentId: string; userId: string; values: Record<string, unknown>; onBehalfOfEndBuyer?: boolean }) {
+  const form = await loadHolderForm(input.documentId);
+  if (!form.fillable) throw new HolderFormError(form.readOnlyReason.includes("edited") ? "read_only" : "not_fillable", form.readOnlyReason);
+  const { cleanHolderValues } = await import("@/lib/documents/holder-form");
+  const allowed = form.fields.map((f) => f.key);
+  const typed = cleanHolderValues(input.values, allowed);
+  const merged: Record<string, string> = {};
+  for (const [k, v] of Object.entries(form.values)) {
+    if (!["date", "transactionNumber", "buyerSignature"].includes(k) && typeof v === "string" && v.trim()) merged[k] = v;
+  }
+  Object.assign(merged, typed);
+  const missing = form.fields.filter((f) => !merged[f.key]?.trim());
+  if (missing.length) {
+    throw new HolderFormError("missing", "Please complete: " + missing.map((m) => m.label).join(", ") + ".", missing.map((m) => m.key));
+  }
+  const { version } = await generateDocumentPdf({
+    documentId: input.documentId,
+    actorUserId: input.userId,
+    structuredData: merged,
+    isDraft: true,
+    transactionNumber: form.transactionNumber,
+  });
+  const { DocumentVersion } = await import("@/models");
+  await DocumentVersion.updateOne(
+    { _id: version._id },
+    { $set: { "structuredData._submittedByAccountHolder": { userId: input.userId, at: new Date().toISOString(), onBehalfOfEndBuyer: Boolean(input.onBehalfOfEndBuyer) } } },
+  );
+  await submitDocumentRevision({ documentId: input.documentId, versionId: String(version._id), actorUserId: input.userId });
+  await writeAuditEvent({
+    action: "document.holder_form_submitted",
+    targetType: "document",
+    targetId: input.documentId,
+    transactionId: form.transactionId,
+    actorUserId: input.userId,
+    result: "success",
+    metadata: { version: version.version, fields: Object.keys(typed), onBehalfOfEndBuyer: Boolean(input.onBehalfOfEndBuyer) },
+  });
+  return { version: version.version, versionId: String(version._id), form };
+}
