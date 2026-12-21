@@ -109,7 +109,18 @@ export function BuyerRequestReview({ requestId, status, lastMessage, convertedTr
         </p>
       ) : null}
 
-      {current === "converted" || current === "declined" || current === "spam" ? null : (
+      {current === "converted" || current === "declined" || current === "spam" ? (
+        <p className="rounded border border-[var(--line)] bg-[var(--cream,#faf8f3)] p-3 text-sm">
+          {current === "converted"
+            ? "This request was already accepted and turned into a transaction, so Accept and Reject are no longer shown. Accept and Reject appear on requests that are still waiting for your reply."
+            : current === "declined"
+              ? "This request was rejected, so it can no longer be accepted."
+              : "This request was marked as spam."}{" "}
+          <Link className="underline" href="/admin/buyer-requests">
+            Open the list of requests waiting for you
+          </Link>
+        </p>
+      ) : (
         <>
           {canAsk || canQualify ? (
             <textarea

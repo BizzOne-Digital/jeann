@@ -112,6 +112,7 @@ export default async function AdminPage() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--stone)]">Set up once</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
+              { href: "/admin/invitations", label: "Invitations: invite a buyer, agent, broker, supplier or staff member" },
               { href: "/admin/products", label: `Products (${products}): names and product codes (RPO, CPO, ICU)` },
               { href: "/admin/contract-automation", label: "Contract Automation: SCO, FCO, ICPO and PSA wording" },
               { href: "/admin/settings", label: "Global Settings: corporation number, signature, seal" },
