@@ -1,9 +1,12 @@
 /**
  * The account holder's side of a document (buyer, agent for the end buyer). Finekarts fixes the black text and its own red
- * parts; the account holder fills only the red parts listed here, and only on the documents listed here (client, 2026-12-22:
- * only admin can change the locked clauses). SCO, FCO and the Commercial Invoice are read-only for the account holder.
+ * parts; the account holder fills only the red parts listed here, and only on the documents listed here.
+ *
+ * The buying portal fills one document only: the LOI or the ICPO (client, 2026-12-22). The SCO and FCO are received and
+ * reviewed. The PSA, the LC wording, the Proforma Invoice and the Commercial Invoice are completed entirely by Finekarts;
+ * on the PSA the buyer only signs, stamps and attaches the passport. Only admin can change the locked clauses.
  */
-export const HOLDER_FILLABLE_TYPES = ["icpo", "spa", "proposed_lc_wording", "proforma_invoice"] as const;
+export const HOLDER_FILLABLE_TYPES = ["loi", "icpo"] as const;
 
 /** The red parts that belong to the account holder. Anything not listed here is completed by Finekarts. */
 export const HOLDER_KEYS: ReadonlySet<string> = new Set([

@@ -1254,6 +1254,8 @@ export async function loadHolderForm(documentId: string) {
       ? ""
       : edited
         ? "Finekarts edited the wording of this document by hand, so it can only be read here."
+        : doc.documentType === "spa"
+        ? "Finekarts prepares the PSA. You read it, then sign and return it with your company stamp and your director's passport copy."
         : "This document is completed by Finekarts. You can read it and download it.",
     blocks,
     values,

@@ -107,7 +107,7 @@ export function AgentOrderWorkspace({ orderId }: { orderId: string }) {
                       <>
                         <button type="button" className="underline" onClick={() => makeLink(d.id)}>Link for the end buyer</button>
                         {d.documentType === "spa" ? <button type="button" className="underline" onClick={() => makeLink(d.id, "sign")}>Link for the end buyer to sign</button> : null}
-                        <a className="underline" href={`/portal/agent/orders/${orderId}/forms/${d.id}`}>Fill (authorized)</a>
+                        <a className="underline" href={`/portal/agent/orders/${orderId}/forms/${d.id}`}>{["loi", "icpo"].includes(d.documentType) ? "Fill (authorized)" : "Read"}</a>
                       </>
                     )}
                   </span>

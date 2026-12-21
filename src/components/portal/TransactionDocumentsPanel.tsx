@@ -173,7 +173,7 @@ export function TransactionDocumentsPanel({
                 ) : null}
                 {!isStaff && d.documentType && ["sco", "fco", "icpo", "spa", "proposed_lc_wording", "proforma_invoice"].includes(d.documentType) ? (
                   <a className="btn text-xs" href={`/portal/${mode === "supplier" ? "supplier" : "buyer"}/forms/${transactionId}/${d.id}`}>
-                    Read and fill
+                    {mode === "supplier" ? "Read and fill" : ["loi", "icpo"].includes(d.documentType) ? "Fill, preview and submit" : "Read"}
                   </a>
                 ) : null}
                 <button type="button" className="btn text-xs" onClick={() => download(d.id)}>

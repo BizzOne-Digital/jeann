@@ -28,8 +28,8 @@ describe("account holder form", () => {
   });
 
   it("allows the documents the account holder completes and no others", () => {
-    for (const t of ["icpo", "spa", "proposed_lc_wording", "proforma_invoice"]) expect(isHolderFillable(t)).toBe(true);
-    for (const t of ["sco", "fco", "commercial_invoice", undefined]) expect(isHolderFillable(t as string)).toBe(false);
+    for (const t of ["loi", "icpo"]) expect(isHolderFillable(t)).toBe(true);
+    for (const t of ["sco", "fco", "spa", "proposed_lc_wording", "proforma_invoice", "commercial_invoice", undefined]) expect(isHolderFillable(t as string)).toBe(false);
   });
 });
 
