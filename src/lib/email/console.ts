@@ -17,6 +17,7 @@ export class ConsoleEmailProvider implements EmailProvider {
       to: recipients.map((r) => r.email),
       subject: input.subject,
       textLength: input.text.length,
+      attachments: input.attachments?.map((a) => `${a.filename} (${a.content.length} bytes)`),
       tags: input.tags,
       metadata: input.metadata,
       ...(input.tags?.includes("invitation") && input.metadata?.inviteUrl

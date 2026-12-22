@@ -12,6 +12,7 @@ import type { OrganizationType } from "@/models/Organization";
 import type { RoleKey } from "@/lib/authorization/permissions";
 import type { InvitationLean } from "@/models/Invitation";
 import { agentInvitationLetter } from "@/lib/invitations/agent-letter";
+import { agentInvitationLetterPdf } from "@/lib/invitations/agent-letter-pdf";
 import { ensureAgentNumber } from "@/lib/agents/agent-number";
 
 const INVITATION_TTL_DAYS = 14;
@@ -71,15 +72,26 @@ export async function createInvitation(input: CreateInvitationInput): Promise<{
 
   const roleLabel = input.roles.join(", ");
   const greetingName = input.contactName || [input.firstName, input.lastName].filter(Boolean).join(" ") || "there";
-  // An Agent invitation carries Finekarts' invitation letter; the link to create the account follows it.
-  const letter =
-    input.organizationType === "agent" && input.firstName
-      ? `${agentInvitationLetter({ firstName: input.firstName, lastName: input.lastName ?? "", companyAddress: input.companyAddress })}\n\n----------------------------------------\n\n`
-      : "";
+  // An Agent invitation carries Finekarts' invitation letter as an official letter (logo and letterhead) in PDF; the link to
+  // create the account is in the email itself. If the PDF cannot be built the invitation still goes out with the link.
+  let letterPdf: Buffer | null = null;
+  if (input.organizationType === "agent" && input.firstName) {
+    try {
+      letterPdf = await agentInvitationLetterPdf({ firstName: input.firstName, lastName: input.lastName ?? "", companyAddress: input.companyAddress });
+    } catch (error) {
+      console.error("[invitation] could not build the agent letter PDF", error instanceof Error ? error.message : error);
+    }
+  }
+  const isAgentLetter = input.organizationType === "agent" && !!input.firstName;
+  const textLetter = isAgentLetter && !letterPdf
+    ? `${agentInvitationLetter({ firstName: input.firstName ?? "", lastName: input.lastName ?? "", companyAddress: input.companyAddress })}\n\n----------------------------------------\n\n`
+    : "";
+  const letterNote = letterPdf ? "Please find our official invitation letter attached to this email.\n\n" : "";
   await sendEmail({
     to: { email },
     subject: input.organizationType === "agent" ? "Invitation to Serve as Commodity Trade Agent – Finekarts Incorporated" : "You're invited to Finekarts",
-    text: `${letter}Hello ${greetingName},\n\nYou have been invited to join Finekarts as ${roleLabel}.\n\nAccept your invitation to create your account: ${inviteUrl}\n\nThis link expires on ${expiresAt.toLocaleDateString()}.`,
+    text: `${textLetter}Hello ${greetingName},\n\nYou have been invited to join Finekarts as ${roleLabel}.\n\n${letterNote}Accept your invitation to create your account: ${inviteUrl}\n\nThis link expires on ${expiresAt.toLocaleDateString()}.`,
+    attachments: letterPdf ? [{ filename: "Finekarts-Agent-Invitation-Letter.pdf", content: letterPdf, contentType: "application/pdf" }] : undefined,
     tags: ["invitation"],
     metadata: { inviteUrl },
   });

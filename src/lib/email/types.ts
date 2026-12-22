@@ -10,6 +10,8 @@ export interface SendEmailInput {
   html?: string;
   replyTo?: EmailAddress;
   tags?: string[];
+  /** Files sent with the message (for example the official invitation letter as a PDF). */
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
   /** Reference IDs only — never include document bodies or attachments with sensitive content. */
   metadata?: Record<string, string>;
 }

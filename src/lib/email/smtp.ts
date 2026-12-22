@@ -48,6 +48,7 @@ export class SmtpEmailProvider implements EmailProvider {
       text: input.text,
       html: input.html,
       replyTo: input.replyTo ? format(input.replyTo) : undefined,
+      attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
     });
 
     return { id: info.messageId ?? "smtp_unknown", provider: this.name };

@@ -27,6 +27,7 @@ export class ResendEmailProvider implements EmailProvider {
         html: input.html,
         reply_to: input.replyTo?.email,
         tags: input.tags?.map((name) => ({ name, value: "true" })),
+        attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
       }),
     });
 
