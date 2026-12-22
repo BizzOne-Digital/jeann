@@ -66,6 +66,9 @@ export interface ITransaction {
   side: TransactionSide;
   organizationId: Types.ObjectId;
   counterpartyOrgId?: Types.ObjectId;
+  /** The agent whose deal this order came from, and that agent's Agent ID, so each agent's orders stay apart. */
+  agentOrganizationId?: Types.ObjectId;
+  agentNumber?: string;
   linkedTransactionId?: Types.ObjectId;
   sourcePurchaseRequestId?: Types.ObjectId;
   sourceSupplierOfferId?: Types.ObjectId;
@@ -173,6 +176,8 @@ const transactionSchema = new Schema<ITransaction>(
       required: true,
     },
     counterpartyOrgId: { type: Schema.Types.ObjectId, ref: "Organization" },
+    agentOrganizationId: { type: Schema.Types.ObjectId, ref: "Organization" },
+    agentNumber: { type: String, trim: true },
     linkedTransactionId: { type: Schema.Types.ObjectId, ref: "Transaction" },
     sourcePurchaseRequestId: { type: Schema.Types.ObjectId, ref: "PurchaseRequest" },
     sourceSupplierOfferId: { type: Schema.Types.ObjectId, ref: "SupplierOffer" },
@@ -218,6 +223,7 @@ transactionSchema.index({ transactionNumber: 1 }, { unique: true });
 transactionSchema.index({ organizationId: 1, workflowStatus: 1, createdAt: -1 });
 transactionSchema.index({ organizationId: 1, status: 1, createdAt: -1 });
 transactionSchema.index({ counterpartyOrgId: 1, status: 1 });
+transactionSchema.index({ agentNumber: 1, createdAt: -1 }, { sparse: true });
 transactionSchema.index({ linkedTransactionId: 1 }, { sparse: true });
 transactionSchema.index({ sourcePurchaseRequestId: 1 }, { sparse: true });
 transactionSchema.index({ sourceSupplierOfferId: 1 }, { sparse: true });

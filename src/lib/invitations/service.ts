@@ -11,6 +11,8 @@ import { sendEmail } from "@/lib/email";
 import type { OrganizationType } from "@/models/Organization";
 import type { RoleKey } from "@/lib/authorization/permissions";
 import type { InvitationLean } from "@/models/Invitation";
+import { agentInvitationLetter } from "@/lib/invitations/agent-letter";
+import { ensureAgentNumber } from "@/lib/agents/agent-number";
 
 const INVITATION_TTL_DAYS = 14;
 
@@ -18,6 +20,9 @@ export type CreateInvitationInput = {
   email: string;
   phone?: string;
   contactName?: string;
+  firstName?: string;
+  lastName?: string;
+  companyAddress?: string;
   organizationType: OrganizationType;
   organizationId?: string;
   intendedLegalName?: string;
@@ -46,7 +51,10 @@ export async function createInvitation(input: CreateInvitationInput): Promise<{
     tokenHash,
     email,
     phone: input.phone,
-    contactName: input.contactName,
+    contactName: input.contactName || [input.firstName, input.lastName].filter(Boolean).join(" ") || undefined,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    companyAddress: input.companyAddress,
     organizationId: input.organizationId
       ? new Types.ObjectId(input.organizationId)
       : undefined,
@@ -62,10 +70,16 @@ export async function createInvitation(input: CreateInvitationInput): Promise<{
   const inviteUrl = `${env.APP_URL}/invite/${rawToken}`;
 
   const roleLabel = input.roles.join(", ");
+  const greetingName = input.contactName || [input.firstName, input.lastName].filter(Boolean).join(" ") || "there";
+  // An Agent invitation carries Finekarts' invitation letter; the link to create the account follows it.
+  const letter =
+    input.organizationType === "agent" && input.firstName
+      ? `${agentInvitationLetter({ firstName: input.firstName, lastName: input.lastName ?? "", companyAddress: input.companyAddress })}\n\n----------------------------------------\n\n`
+      : "";
   await sendEmail({
     to: { email },
-    subject: "You're invited to Finekarts",
-    text: `Hello ${input.contactName ?? "there"},\n\nYou have been invited to join Finekarts as ${roleLabel}.\n\nAccept your invitation: ${inviteUrl}\n\nThis link expires on ${expiresAt.toLocaleDateString()}.`,
+    subject: input.organizationType === "agent" ? "Invitation to Serve as Commodity Trade Agent – Finekarts Incorporated" : "You're invited to Finekarts",
+    text: `${letter}Hello ${greetingName},\n\nYou have been invited to join Finekarts as ${roleLabel}.\n\nAccept your invitation to create your account: ${inviteUrl}\n\nThis link expires on ${expiresAt.toLocaleDateString()}.`,
     tags: ["invitation"],
     metadata: { inviteUrl },
   });
@@ -124,6 +138,9 @@ export async function resendInvitation(invitationId: string, actorUserId: string
     email: existing.email,
     phone: existing.phone,
     contactName: existing.contactName,
+    firstName: existing.firstName,
+    lastName: existing.lastName,
+    companyAddress: existing.companyAddress,
     organizationType: existing.organizationType,
     organizationId: existing.organizationId?.toString(),
     intendedLegalName: existing.intendedLegalName,
@@ -188,18 +205,24 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<{
   if (invitation.organizationId) {
     organizationId = invitation.organizationId;
   } else {
-    const legalName = invitation.intendedLegalName ?? `${invitation.organizationType} org`;
+    // The company name when one was given; otherwise the person's own name (an agent can work as an individual).
+    const personal = [invitation.firstName, invitation.lastName].filter(Boolean).join(" ") || invitation.contactName;
+    const legalName = invitation.intendedLegalName || personal || `${invitation.organizationType} org`;
     const org = await Organization.create({
       type: invitation.organizationType,
       legalName,
       normalizedLegalName: normalizeCompanyName(legalName) || invitation.organizationType,
       country: "XX",
+      businessAddressLine1: invitation.companyAddress || undefined,
       status: "pending",
       onboardingStatus: "email_verification_pending",
       createdByUserId: user._id,
     });
     organizationId = org._id;
   }
+
+  // Every agent account gets its Agent ID the moment it is created.
+  if (invitation.organizationType === "agent") await ensureAgentNumber(organizationId);
 
   await OrganizationMembership.create({
     userId: user._id,

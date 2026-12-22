@@ -37,9 +37,13 @@ export async function GET(request: NextRequest) {
         : [];
       filter.$or = [
         { transactionNumber: rx },
+        { agentNumber: rx },
         { organizationId: { $in: [...orgs.map((o) => o._id), ...memberships.map((m) => m.organizationId)] } },
       ];
     }
+    // Every order of one agent, by Agent ID.
+    const agent = (sp.get("agent") ?? "").trim().toUpperCase().slice(0, 20);
+    if (/^AG-\d{1,8}$/.test(agent)) filter.agentNumber = agent;
     const status = sp.get("status");
     if (status && ["draft", "active", "on_hold", "completed", "cancelled"].includes(status)) {
       filter.status = status;
@@ -66,6 +70,7 @@ export async function GET(request: NextRequest) {
         id: String(t._id),
         transactionNumber: t.transactionNumber,
         companyName: orgName.get(String(t.organizationId)) ?? "",
+        agentNumber: t.agentNumber ?? null,
         transactionType: t.transactionType,
         side: t.side,
         workflowStatus: t.workflowStatus,

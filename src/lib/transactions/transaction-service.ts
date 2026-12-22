@@ -42,8 +42,13 @@ export async function createTransactionFromRequest(input: {
     version: 1,
   }).lean();
 
+  // An order that came in through an agent's deal carries that agent's Agent ID, so each agent's orders stay apart.
+  const { agentOfRequest } = await import("@/lib/agents/agent-number");
+  const agent = await agentOfRequest(pr);
+
   const tx = await Transaction.create({
     transactionNumber,
+    ...(agent ? { agentOrganizationId: agent.agentOrganizationId, agentNumber: agent.agentNumber } : {}),
     transactionType: "buyer_sale",
     side: "buyer",
     organizationId: pr.organizationId,

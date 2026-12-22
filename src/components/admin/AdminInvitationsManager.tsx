@@ -52,7 +52,9 @@ const ROLE_OPTIONS: Record<string, { value: string; label: string }[]> = {
 export function AdminInvitationsManager() {
   const [items, setItems] = useState<InvitationRow[]>([]);
   const [email, setEmail] = useState("");
-  const [contactName, setContactName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [companyAddress, setCompanyAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [organizationType, setOrganizationType] = useState<string>("supplier");
   const [intendedLegalName, setIntendedLegalName] = useState("");
@@ -105,7 +107,9 @@ export function AdminInvitationsManager() {
         credentials: "same-origin",
         body: JSON.stringify({
           email,
-          contactName: contactName || undefined,
+          firstName: firstName || undefined,
+          lastName: lastName || undefined,
+          companyAddress: companyAddress || undefined,
           phone: phone || undefined,
           organizationType,
           intendedLegalName: intendedLegalName || undefined,
@@ -117,7 +121,9 @@ export function AdminInvitationsManager() {
       setMessage("Invitation sent.");
       setLastInviteUrl(json.inviteUrl ?? null);
       setEmail("");
-      setContactName("");
+      setFirstName("");
+      setLastName("");
+      setCompanyAddress("");
       setPhone("");
       setIntendedLegalName("");
       load();
@@ -171,12 +177,18 @@ export function AdminInvitationsManager() {
         </label>
 
         <label className="label">
-          Contact name
-          <input
-            className="field mt-1"
-            value={contactName}
-            onChange={(e) => setContactName(e.target.value)}
-          />
+          First name
+          <input className="field mt-1" value={firstName} maxLength={80} onChange={(e) => setFirstName(e.target.value)} />
+        </label>
+
+        <label className="label">
+          Last name
+          <input className="field mt-1" value={lastName} maxLength={80} onChange={(e) => setLastName(e.target.value)} />
+        </label>
+
+        <label className="label lg:col-span-2">
+          Company address{organizationType === "agent" ? " (required for an agent)" : ""}
+          <input className="field mt-1" value={companyAddress} maxLength={300} onChange={(e) => setCompanyAddress(e.target.value)} placeholder="Street, city, province or state, country" />
         </label>
 
         <label className="label">
@@ -200,7 +212,7 @@ export function AdminInvitationsManager() {
         </label>
 
         <label className="label lg:col-span-2">
-          Company name of the new organization (the name only, up to 200 characters)
+          Company name (optional; the name only, up to 200 characters. If empty, the person's own name is used)
           <input
             className="field mt-1"
             value={intendedLegalName}

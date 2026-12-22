@@ -14,6 +14,9 @@ const createSchema = z.object({
   email: z.string().trim().email(),
   phone: z.string().trim().min(7).max(40).optional(),
   contactName: z.string().trim().min(2).max(120).optional(),
+  firstName: z.string().trim().min(1).max(80).optional(),
+  lastName: z.string().trim().min(1).max(80).optional(),
+  companyAddress: z.string().trim().min(3).max(300).optional(),
   organizationType: z.enum(["buyer", "supplier", "agent", "broker", "internal", "banking_adviser"]),
   organizationId: z.string().optional(),
   intendedLegalName: z.string().trim().max(200).optional(),
@@ -29,6 +32,9 @@ const FIELD_NAME: Record<string, string> = {
   email: "Email",
   phone: "Phone",
   contactName: "Contact name",
+  firstName: "First name",
+  lastName: "Last name",
+  companyAddress: "Company address",
   organizationType: "Organization type",
   intendedLegalName: "Company name",
   roles: "Roles",
@@ -78,10 +84,23 @@ export async function POST(request: NextRequest) {
     }
 
     const input = parsed.data;
+    if (input.organizationType === "agent") {
+      const missing = [
+        !input.firstName && "First name",
+        !input.lastName && "Last name",
+        !input.companyAddress && "Company address",
+      ].filter(Boolean);
+      if (missing.length) {
+        return NextResponse.json({ error: `For an agent, please fill: ${missing.join(", ")}.` }, { status: 422 });
+      }
+    }
     const result = await createInvitation({
       email: input.email,
       phone: input.phone,
       contactName: input.contactName,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      companyAddress: input.companyAddress,
       organizationType: input.organizationType as OrganizationType,
       organizationId: input.organizationId,
       intendedLegalName: input.intendedLegalName,

@@ -23,6 +23,7 @@ import { WORKFLOW_STATUS_LABELS } from "@/lib/transactions/workflow";
 
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
+  let agentNumber: string | null = null;
   let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string; order?: string; orderId?: string; progress?: string }> = [];
 
   if (isMongoConfigured()) {
@@ -35,6 +36,10 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
       roles: { $in: ROLES[kind] },
     }).lean();
     if (membership) {
+      if (kind === "agent") {
+        const { ensureAgentNumber } = await import("@/lib/agents/agent-number");
+        agentNumber = await ensureAgentNumber(String(membership.organizationId));
+      }
       const items = await AgentDeal.find({ agentOrganizationId: membership.organizationId, channel: kind })
         .sort({ createdAt: -1 })
         .limit(100)
@@ -80,6 +85,12 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
       }
     >
       <div className="space-y-8">
+        {agentNumber ? (
+          <p className="rounded-lg border border-[var(--line)] bg-white p-4 text-sm">
+            Your Agent ID: <strong className="text-[var(--navy)]">{agentNumber}</strong>
+            <span className="block text-xs text-[var(--stone)]">Every order that comes from your deals carries this number, so your orders are never mixed with another agent's.</span>
+          </p>
+        ) : null}
         <AgentDealForm kind={kind} />
         <section>
           <h2 className="mb-3 text-base font-semibold text-[var(--navy)]">Your submissions</h2>

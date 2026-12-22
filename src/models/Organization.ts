@@ -26,6 +26,8 @@ export interface IOrganization {
   jurisdiction?: string;
   country: string;
   businessAddressLine1?: string;
+  /** Agent ID (AG-000001), given to every agent organization. */
+  agentNumber?: string;
   businessAddressCity?: string;
   businessAddressRegion?: string;
   businessAddressPostal?: string;
@@ -69,6 +71,7 @@ const organizationSchema = new Schema<IOrganization>(
     jurisdiction: { type: String, trim: true },
     country: { type: String, required: true, uppercase: true, trim: true },
     businessAddressLine1: { type: String, trim: true },
+    agentNumber: { type: String, trim: true },
     businessAddressCity: { type: String, trim: true },
     businessAddressRegion: { type: String, trim: true },
     businessAddressPostal: { type: String, trim: true },
@@ -115,6 +118,7 @@ const organizationSchema = new Schema<IOrganization>(
 
 organizationSchema.index({ normalizedLegalName: 1, country: 1 });
 organizationSchema.index({ type: 1, status: 1, deletedAt: 1 });
+organizationSchema.index({ agentNumber: 1 }, { unique: true, sparse: true });
 organizationSchema.index({ registrationNumber: 1, jurisdiction: 1 }, { sparse: true });
 
 export const Organization =

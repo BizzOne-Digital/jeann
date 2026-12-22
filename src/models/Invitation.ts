@@ -9,6 +9,9 @@ export interface IInvitation {
   email: string;
   phone?: string;
   contactName?: string;
+  firstName?: string;
+  lastName?: string;
+  companyAddress?: string;
   organizationId?: Types.ObjectId;
   organizationType: OrganizationType;
   intendedLegalName?: string;
@@ -28,6 +31,9 @@ const invitationSchema = new Schema<IInvitation>(
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, trim: true },
     contactName: { type: String, trim: true },
+    firstName: { type: String, trim: true },
+    lastName: { type: String, trim: true },
+    companyAddress: { type: String, trim: true },
     organizationId: {
       type: Schema.Types.ObjectId,
       ref: "Organization",

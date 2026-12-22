@@ -31,6 +31,7 @@ export default async function AdminOrganizationPage({ params }: { params: Promis
     ["Jurisdiction", cis?.jurisdiction || "-"],
     ["Corporate email", cis?.corporateEmail || "-"],
     ["Country", org.country],
+    ...(org.type === "agent" ? ([["Agent ID", org.agentNumber ?? "Not given yet (opens with the agent's first visit, or run the Agent ID catch-up)"]] as Array<[string, string]>) : []),
   ];
 
   return (

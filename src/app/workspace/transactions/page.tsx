@@ -8,6 +8,7 @@ type Item = {
   id: string;
   transactionNumber: string;
   companyName?: string;
+  agentNumber?: string | null;
   workflowLabel: string;
   side: string;
   transactionType: string;
@@ -23,6 +24,7 @@ export default function WorkspaceTransactionsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("");
+  const [agent, setAgent] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -30,6 +32,7 @@ export default function WorkspaceTransactionsPage() {
       if (q.trim()) params.set("q", q.trim());
       if (from) params.set("from", from);
       if (to) params.set("to", to);
+      if (agent.trim()) params.set("agent", agent.trim());
       if (status === "closed") params.set("closed", "1");
       else if (status) params.set("status", status);
       fetch(`/api/workspace/transactions?${params}`, { credentials: "same-origin" })
@@ -42,7 +45,7 @@ export default function WorkspaceTransactionsPage() {
         .catch((e) => setError(e instanceof Error ? e.message : "Error"));
     }, 250);
     return () => clearTimeout(t);
-  }, [q, from, to, status]);
+  }, [q, from, to, status, agent]);
 
   return (
     <PortalPage
@@ -63,6 +66,10 @@ export default function WorkspaceTransactionsPage() {
         <label className="text-xs text-[var(--stone)]">
           To
           <input type="date" className="field block" value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        <label className="text-xs text-[var(--stone)]">
+          Agent ID
+          <input className="field block" placeholder="AG-000001" value={agent} onChange={(e) => setAgent(e.target.value)} />
         </label>
         <select className="field" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All records</option>
@@ -87,6 +94,7 @@ export default function WorkspaceTransactionsPage() {
                   {t.transactionNumber}
                 </Link>
                 <p className="text-xs text-[var(--stone)]">
+                  {t.agentNumber ? `Agent ${t.agentNumber} · ` : ""}
                   {t.companyName ? `${t.companyName} · ` : ""}
                   {t.transactionType} · {t.side} · {t.workflowLabel}
                   {t.createdAt ? ` · ${new Date(t.createdAt).toLocaleDateString()}` : ""}
