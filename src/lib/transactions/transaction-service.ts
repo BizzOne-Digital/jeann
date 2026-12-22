@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { allocateBuyerSaleTransactionNumber, parseProductOrderNumber } from "@/lib/transactions/number";
+import { allocateBuyerSaleTransactionNumber, allocateProductOrderNumber, parseProductOrderNumber } from "@/lib/transactions/number";
 import { findTransition } from "@/lib/transactions/workflow";
 import { money, mulMoney } from "@/lib/finance/money";
 import { notifyUser, notifyAdmins } from "@/lib/notifications/service";
@@ -34,7 +34,23 @@ export async function createTransactionFromRequest(input: {
   // The order number the buyer was given (it carries the product code) stays the transaction number.
   let transactionNumber = pr.reference;
   if (!parseProductOrderNumber(transactionNumber) || (await Transaction.exists({ transactionNumber }))) {
-    transactionNumber = await allocateBuyerSaleTransactionNumber();
+    // An order from an agent or broker has no product number yet: give it one from its product code (RPO, CPO, RSFO, ...).
+    // Only an order whose product has no code falls back to the plain FK-S number.
+    const { matchProductByName } = await import("@/lib/products/resolve");
+    let code: string | undefined;
+    if (pr.productId) {
+      const { Product } = await import("@/models");
+      code = (await Product.findOne({ _id: pr.productId, deletedAt: null }).select("code").lean())?.code ?? undefined;
+    }
+    if (!code) code = (await matchProductByName(pr.productName))?.code;
+    if (code) {
+      const incoterm = String(pr.incoterm ?? "CIF").toUpperCase() === "FOB" ? "FOB" : "CIF";
+      transactionNumber = await allocateProductOrderNumber(code, incoterm);
+      pr.reference = transactionNumber;
+      await pr.save();
+    } else {
+      transactionNumber = await allocateBuyerSaleTransactionNumber();
+    }
   }
 
   const template = await WorkflowTemplate.findOne({

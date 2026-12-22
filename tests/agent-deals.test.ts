@@ -20,7 +20,9 @@ vi.mock("@/lib/db/mongoose", () => ({ tryConnectMongo: vi.fn(async () => true) }
 vi.mock("@/lib/audit/log", () => ({ writeAuditEvent: vi.fn(async () => undefined) }));
 vi.mock("@/lib/api/request-meta", () => ({ auditRequestMeta: () => ({}) }));
 vi.mock("@/lib/notifications/service", () => ({ notifyAdmins: (...a: unknown[]) => notify(...a) }));
+// No product has an order code in this test, so any product name is accepted.
 vi.mock("@/models", () => ({
+  Product: { find: () => ({ select: () => ({ sort: () => ({ lean: async () => [] }) }) }) },
   AgentDeal: {
     create: vi.fn(async (d: Record<string, unknown>) => {
       created.push(d);

@@ -24,10 +24,12 @@ import { WORKFLOW_STATUS_LABELS } from "@/lib/transactions/workflow";
 export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker" }) {
   const session = await requirePortalAccess(kind);
   let agentNumber: string | null = null;
+  let products: { name: string; code: string }[] = [];
   let deals: Array<{ id: string; reference: string; buyer: string; supplier: string; product: string; type: string; status: string; date: string; note: string; order?: string; orderId?: string; progress?: string }> = [];
 
   if (isMongoConfigured()) {
     await tryConnectMongo();
+    products = (await (await import("@/lib/products/resolve")).listCodedProducts()).map((p) => ({ name: p.name, code: p.code }));
     const { OrganizationMembership, AgentDeal, PurchaseRequest, Transaction } = await import("@/models");
     const membership = await OrganizationMembership.findOne({
       userId: session.userId,
@@ -91,7 +93,7 @@ export async function IntermediaryDashboard({ kind }: { kind: "agent" | "broker"
             <span className="block text-xs text-[var(--stone)]">Every order that comes from your deals carries this number, so your orders are never mixed with another agent's.</span>
           </p>
         ) : null}
-        <AgentDealForm kind={kind} />
+        <AgentDealForm kind={kind} products={products} />
         <section>
           <h2 className="mb-3 text-base font-semibold text-[var(--navy)]">Your submissions</h2>
           {deals.length === 0 ? (

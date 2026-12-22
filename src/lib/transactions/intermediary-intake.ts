@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { generateLeadReference } from "@/lib/leads/persist";
 import { normalizeCompanyName } from "@/lib/db/ids";
 import type { PurchaseRequestStatus } from "@/models/PurchaseRequest";
@@ -71,7 +72,10 @@ export async function openRequestFromIntermediaryDeal(deal: DealLike) {
   // It must never be written into the request: the buyer reads that.
   const notes = deal.notes ?? "";
 
+  const { matchProductByName } = await import("@/lib/products/resolve");
+  const product = await matchProductByName(deal.productName);
   const request = await PurchaseRequest.create({
+    ...(product ? { productId: new Types.ObjectId(product.id) } : {}),
     reference: generateLeadReference(deal.channel === "agent" ? "AR" : "BKR"),
     organizationId: organization._id,
     submittedByUserId: deal.submittedByUserId,

@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 
 /** The agent submits the end buyer's LOI or ICPO. The agent does not sign; the buyer signs. */
-export function AgentDealForm({ kind = "agent" }: { kind?: "agent" | "broker" }) {
+export function AgentDealForm({ kind = "agent", products = [] }: { kind?: "agent" | "broker"; products?: { name: string; code: string }[] }) {
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"upload" | "create">("upload");
   const [message, setMessage] = useState<string | null>(null);
@@ -76,7 +76,16 @@ export function AgentDealForm({ kind = "agent" }: { kind?: "agent" | "broker" })
       ) : null}
       <label className="label">
         <span>Product</span>
-        <input className="field mt-1" name="productName" required minLength={2} maxLength={200} />
+        {products.length > 0 ? (
+          <select className="field mt-1" name="productName" required defaultValue="">
+            <option value="" disabled>Choose the product</option>
+            {products.map((p) => (
+              <option key={p.code} value={p.name}>{p.name} ({p.code})</option>
+            ))}
+          </select>
+        ) : (
+          <input className="field mt-1" name="productName" required minLength={2} maxLength={200} />
+        )}
       </label>
       <label className="label">
         <span>Quantity</span>

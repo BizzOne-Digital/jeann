@@ -180,6 +180,14 @@ export async function submitIntermediaryDeal(request: NextRequest, kind: Interme
       );
     }
     const data = parsed.data;
+    // The product decides the code at the start of the order number (RPO, CPO, RSFO, ...), so it must be one from the list.
+    // If no product has a code yet, any name is accepted as before.
+    const { listCodedProducts, matchProductByName } = await import("@/lib/products/resolve");
+    const matched = await matchProductByName(data.productName);
+    if (matched) data.productName = matched.name;
+    else if ((await listCodedProducts()).length > 0) {
+      return NextResponse.json({ error: "Please choose the product from the list, so the order number carries the right product code." }, { status: 422 });
+    }
     if (kind === "broker" && !data.supplierCompanyName?.trim()) {
       return NextResponse.json(
         { error: "A broker introduces both sides. Enter the supplier company as well." },
