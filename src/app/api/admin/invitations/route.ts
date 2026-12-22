@@ -25,6 +25,26 @@ const createSchema = z.object({
     }),
 });
 
+const FIELD_NAME: Record<string, string> = {
+  email: "Email",
+  phone: "Phone",
+  contactName: "Contact name",
+  organizationType: "Organization type",
+  intendedLegalName: "Company name",
+  roles: "Roles",
+};
+
+/** Names the box that is wrong, so the person can fix it instead of guessing (a whole letter pasted into a name box used to say only "invalid"). */
+function invitationProblem(issues: { path: PropertyKey[]; code: string; maximum?: unknown; minimum?: unknown }[]): string {
+  const first = issues[0];
+  const key = String(first?.path?.[0] ?? "");
+  const name = FIELD_NAME[key] ?? "One of the boxes";
+  if (first?.code === "too_big" && first.maximum) return `${name} is too long: the limit is ${String(first.maximum)} characters. Type only the ${name.toLowerCase()}, not a letter or a paragraph.`;
+  if (first?.code === "too_small") return `${name} is too short or empty.`;
+  if (key === "email") return "Enter a valid email address.";
+  return `${name} is not valid.`;
+}
+
 export async function GET() {
   const auth = await requireApiAuth({ permissions: "users:write" });
   if ("error" in auth) return auth.error;
@@ -54,7 +74,7 @@ export async function POST(request: NextRequest) {
 
     const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid invitation data." }, { status: 422 });
+      return NextResponse.json({ error: invitationProblem(parsed.error.issues) }, { status: 422 });
     }
 
     const input = parsed.data;

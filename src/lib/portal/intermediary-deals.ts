@@ -24,7 +24,7 @@ export type IntermediaryKind = "agent" | "broker";
 export function storedFileBytes(value: unknown): Buffer {
   if (Buffer.isBuffer(value)) return value;
   const inner = (value as { buffer?: unknown } | null | undefined)?.buffer;
-  if (inner) return Buffer.from(inner as ArrayBuffer | Uint8Array);
+  if (inner) return Buffer.from(new Uint8Array(inner as ArrayBufferLike));
   return Buffer.from(value as Uint8Array);
 }
 

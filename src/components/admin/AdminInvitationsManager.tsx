@@ -200,7 +200,7 @@ export function AdminInvitationsManager() {
         </label>
 
         <label className="label lg:col-span-2">
-          Intended legal name (new org)
+          Company name of the new organization (the name only, up to 200 characters)
           <input
             className="field mt-1"
             value={intendedLegalName}

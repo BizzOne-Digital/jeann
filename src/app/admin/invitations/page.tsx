@@ -10,7 +10,7 @@ export default async function AdminInvitationsPage() {
   return (
     <PortalPage
       title="Invitations"
-      description="Invite buyers, suppliers, banking advisers, and internal staff. Pending supplier offers can be linked when the organization is created on accept."
+      description="Invite buyers, agents, brokers, suppliers, banking advisers, and internal staff. The invitation email carries a link; the person sets a password there. Pending supplier offers can be linked when the organization is created on accept."
     >
       <AdminInvitationsManager />
     </PortalPage>
