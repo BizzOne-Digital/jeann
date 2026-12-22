@@ -36,7 +36,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const entries: BankFileEntry[] = [];
     for (const d of docs) {
       const v = d.currentVersionId ? await DocumentVersion.findById(d.currentVersionId).lean() : null;
-      const tab = bankFileTab(d.documentType);
+      const tab = bankFileTab(d.documentType, d.shippingDocumentType);
       let bytes: Uint8Array | undefined;
       const isPdf = v?.mimeType === "application/pdf" || Boolean(v?.originalFilename?.toLowerCase().endsWith(".pdf"));
       if (v?.storageKey && isPdf) {
