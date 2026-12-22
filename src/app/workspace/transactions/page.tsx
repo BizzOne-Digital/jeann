@@ -94,12 +94,16 @@ export default function WorkspaceTransactionsPage() {
                   {t.transactionNumber}
                 </Link>
                 <p className="text-xs text-[var(--stone)]">
-                  {t.agentNumber ? `Agent ${t.agentNumber} · ` : ""}
                   {t.companyName ? `${t.companyName} · ` : ""}
                   {t.transactionType} · {t.side} · {t.workflowLabel}
                   {t.createdAt ? ` · ${new Date(t.createdAt).toLocaleDateString()}` : ""}
                   {t.locked ? " · Locked" : ""}
                 </p>
+              </div>
+              {/* The Agent ID is kept apart from the Transaction ID on purpose: its own column, never next to the number. */}
+              <div className="min-w-32 text-right">
+                <p className="text-[10px] uppercase tracking-wide text-[var(--stone)]">Agent ID</p>
+                <p className="text-xs font-medium text-[var(--navy)]">{t.agentNumber ?? "None (direct)"}</p>
               </div>
             </li>
           ))}
