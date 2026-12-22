@@ -168,3 +168,126 @@ export async function signThroughEndBuyerLink(link: Link, form: FormData, meta: 
     throw error;
   }
 }
+
+/**
+ * A buyer (or supplier) account signs the PSA on screen: it draws or uploads the signature, uploads the company stamp (which is
+ * placed next to the signature) and attaches the director's passport. A signed and stamped copy can still be uploaded instead.
+ */
+export async function signOnScreen(input: {
+  transactionId: string;
+  documentId: string;
+  organizationId: string;
+  userId: string;
+  side: "buyer" | "supplier";
+  form: FormData;
+  ipHash?: string;
+  userAgent?: string;
+}) {
+  const { Transaction, Document, DocumentVersion } = await import("@/models");
+  const tx = await Transaction.findById(input.transactionId).lean();
+  const doc = await Document.findById(input.documentId).select("title documentType transactionId").lean();
+  if (!tx || !doc || String(doc.transactionId) !== String(tx._id)) throw new SignProblem("Not found.", 404);
+  if (doc.documentType !== "spa") throw new SignProblem("Only the PSA is signed here.", 409);
+  const version = await DocumentVersion.findOne({ documentId: doc._id, status: "sent" }).sort({ version: -1 }).lean();
+  if (!version) throw new SignProblem("There is no PSA waiting for your signature yet.", 409);
+
+  const form = input.form;
+  const signatoryName = String(form.get("signatoryName") ?? "").trim();
+  const signatoryTitle = String(form.get("signatoryTitle") ?? "").trim() || undefined;
+  const method = String(form.get("method") ?? "") as EndBuyerSignMethod;
+  const missing: string[] = [];
+  if (signatoryName.length < 2 || signatoryName.length > 120) missing.push("the signer's full name");
+  if (!["drawn", "image", "signed_copy"].includes(method)) missing.push("how you sign");
+  if (String(form.get("confirm") ?? "") !== "true") missing.push("the confirmation that you have read and agree to the PSA");
+  const passportBuf = await fileOf(form.get("passport"), SIGN_LIMITS.passport, "The passport copy");
+  if (!passportBuf) missing.push("the director's passport copy");
+  const sigBuf = await fileOf(form.get("signature"), method === "signed_copy" ? SIGN_LIMITS.signedCopy : SIGN_LIMITS.signature, "The signature file");
+  if (!sigBuf) missing.push(method === "signed_copy" ? "the signed and stamped copy" : "the signature");
+  const stampBuf = await fileOf(form.get("stamp"), SIGN_LIMITS.signature, "The company stamp");
+  if (method !== "signed_copy" && !stampBuf) missing.push("the company stamp");
+  if (missing.length) throw new SignProblem(`Please complete: ${missing.join(", ")}.`);
+
+  const passportKind = sniffFile(passportBuf!);
+  if (!passportKind) throw new SignProblem("The passport copy must be a PDF, PNG or JPG file.");
+  const sigKind = sniffFile(sigBuf!);
+  if (method === "signed_copy" ? !sigKind : sigKind !== "png" && sigKind !== "jpg") {
+    throw new SignProblem(method === "signed_copy" ? "The signed copy must be a PDF, PNG or JPG file." : "The signature must be a PNG or JPG image.");
+  }
+  const stampKind = stampBuf ? sniffFile(stampBuf) : null;
+  if (stampBuf && stampKind !== "png" && stampKind !== "jpg") throw new SignProblem("The company stamp must be a PNG or JPG image.");
+
+  await assertSignAllowed({ tx, signer: "external", allowResign: true });
+
+  await uploadTransactionDocument({
+    transactionId: input.transactionId,
+    organizationId: input.organizationId,
+    actorUserId: input.userId,
+    documentType: "passport_copy",
+    title: `Passport copy of the signer (${signatoryName})`,
+    buffer: passportBuf!,
+    filename: `passport.${passportKind}`,
+    mimeType: MIME[passportKind],
+    buyerVisible: input.side === "buyer",
+    supplierVisible: input.side === "supplier",
+  });
+
+  let signedBuf: Buffer;
+  let signedMime: string;
+  let filename: string;
+  if (method === "signed_copy") {
+    signedBuf = sigBuf!;
+    signedMime = MIME[sigKind!];
+    filename = `signed-${String(doc._id)}.${sigKind}`;
+  } else {
+    const original = version.storageKey ? await readStoredObject(version.storageKey).catch(() => null) : null;
+    signedBuf = await buildSignedPdf({
+      original,
+      originalChecksum: String(version.checksum ?? ""),
+      documentTitle: doc.title ?? "PSA",
+      orderNumber: tx.transactionNumber,
+      signatoryName,
+      signatoryTitle,
+      signature: sigBuf!,
+      signatureKind: sigKind as "png" | "jpg",
+      stamp: stampBuf ? { image: stampBuf, kind: stampKind as "png" | "jpg" } : undefined,
+      signedAt: new Date(),
+    });
+    signedMime = "application/pdf";
+    filename = `signed-${String(doc._id)}.pdf`;
+  }
+
+  const result = await uploadSignedDocument({
+    documentId: input.documentId,
+    versionId: String(version._id),
+    actorUserId: input.userId,
+    signatoryName,
+    signatoryTitle,
+    buffer: signedBuf,
+    filename,
+    mimeType: signedMime,
+    method: "controlled_upload",
+    signer: "external",
+    organizationId: input.organizationId,
+    transactionId: input.transactionId,
+    ipHash: input.ipHash,
+    userAgent: input.userAgent,
+    signingMethod: method,
+  });
+
+  await writeAuditEvent({
+    action: "document.signed_on_screen",
+    targetType: "document",
+    targetId: input.documentId,
+    actorUserId: input.userId,
+    organizationId: input.organizationId,
+    result: "success",
+    metadata: { transactionId: input.transactionId, method, stamped: !!stampBuf, checksum: result.checksum },
+  });
+  await notifyAdmins({
+    type: "document_signed",
+    title: `Order ${tx.transactionNumber ?? ""}: the ${input.side} signed ${doc.title ?? "the PSA"}`,
+    body: "Signed on screen with the company stamp. The director's passport copy is attached.",
+    href: `/admin/transactions/${input.transactionId}`,
+  });
+  return { ok: true as const, checksum: result.checksum };
+}

@@ -46,6 +46,8 @@ export async function buildSignedPdf(input: {
   signatoryTitle?: string;
   signature: Buffer;
   signatureKind: "png" | "jpg";
+  /** The company stamp, placed next to the signature. */
+  stamp?: { image: Buffer; kind: "png" | "jpg" };
   signedAt: Date;
 }): Promise<Buffer> {
   const pdf = input.original && sniffFile(input.original) === "pdf" ? await PDFDocument.load(input.original, { ignoreEncryption: true }) : await PDFDocument.create();
@@ -63,14 +65,24 @@ export async function buildSignedPdf(input: {
   if (input.orderNumber) line(`Order: ${input.orderNumber}`);
   line(`Signed by: ${input.signatoryName}${input.signatoryTitle ? `, ${input.signatoryTitle}` : ""}`);
   line(`Signed on: ${input.signedAt.toISOString().replace("T", " ").slice(0, 19)} UTC`);
-  line("Method: electronic signature through a temporary link", { gap: 28 });
+  line(input.stamp ? "Method: electronic signature and company stamp" : "Method: electronic signature through a temporary link", { gap: 28 });
   const img = input.signatureKind === "png" ? await pdf.embedPng(input.signature) : await pdf.embedJpg(input.signature);
   const scale = Math.min(300 / img.width, 110 / img.height, 1);
   const w = img.width * scale;
   const h = img.height * scale;
   page.drawRectangle({ x: 48, y: y - h - 8, width: w + 4, height: h + 8, borderColor: rgb(0.7, 0.7, 0.7), borderWidth: 0.5 });
   page.drawImage(img, { x: 50, y: y - h - 4, width: w, height: h });
-  y -= h + 40;
+  let blockH = h;
+  if (input.stamp) {
+    const st = input.stamp.kind === "png" ? await pdf.embedPng(input.stamp.image) : await pdf.embedJpg(input.stamp.image);
+    const sc = Math.min(120 / st.width, 120 / st.height, 1);
+    const sw = st.width * sc;
+    const sh = st.height * sc;
+    page.drawImage(st, { x: 50 + w + 24, y: y - sh - 4, width: sw, height: sh });
+    page.drawText("Company stamp", { x: 50 + w + 24, y: y - sh - 16, size: 7, font, color: ink });
+    blockH = Math.max(h, sh);
+  }
+  y -= blockH + 40;
   line("Checksum (SHA-256) of the document that was signed:", { size: 9, gap: 14 });
   line(input.originalChecksum, { size: 8 });
   return Buffer.from(await pdf.save());

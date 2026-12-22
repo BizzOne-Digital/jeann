@@ -1,5 +1,6 @@
 "use client";
 
+import { PsaSignForm } from "@/components/portal/PsaSignForm";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BuyerLcDetailsForm } from "@/components/portal/BuyerLcDetailsForm";
@@ -376,29 +377,15 @@ export function BuyerProcessPanel({
                       </div>
                     </div>
                     {signDocId === d.id ? (
-                      <form onSubmit={(e) => signAndReturn(e, d)} className="mt-3 space-y-2">
-                        <p className="text-xs text-[var(--stone)]">
-                          Upload the signed and stamped PSA. A passport copy of the signer must
-                          already be uploaded.
-                        </p>
-                        <input
-                          className="field"
-                          placeholder="Signatory full name"
-                          value={signerName}
-                          onChange={(e) => setSignerName(e.target.value)}
-                          required
-                        />
-                        <input
-                          className="field text-sm"
-                          name="signedFile"
-                          type="file"
-                          accept=".pdf,.png,.jpg,.jpeg"
-                          required
-                        />
-                        <button className="btn btn-primary" type="submit" disabled={busy}>
-                          Submit signed PSA
-                        </button>
-                      </form>
+                      <PsaSignForm
+                        transactionId={transactionId}
+                        docId={d.id}
+                        onDone={(m) => {
+                          setMessage(m);
+                          setSignDocId(null);
+                          reload();
+                        }}
+                      />
                     ) : null}
                   </li>
                 ))}
