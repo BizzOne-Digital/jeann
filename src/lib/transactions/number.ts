@@ -63,8 +63,12 @@ export async function allocateDealGroupNumber(
   throw new Error("Unable to allocate unique deal group number");
 }
 
-/** Order numbers that start with a product code, for example RPO-CIF-000123-26-FB (buyer portal) and RPO-CIF-000123-26-FS (supplier portal). */
-export const PRODUCT_ORDER_NUMBER = /^([A-Z0-9]{2,8})-(FOB|CIF)-(\d{6})-(\d{2})(?:-(FB|FS))?$/;
+/**
+ * Order numbers that start with a product code: RPO-CIF-000123-2612-FB (buyer portal) and RPO-CIF-000123-2612-FS (supplier portal).
+ * The year is followed by the month the number was issued (client, 2026-12-23). Numbers issued before that carry the year only
+ * (RPO-CIF-000123-26-FB) and keep working.
+ */
+export const PRODUCT_ORDER_NUMBER = /^([A-Z0-9]{2,8})-(FOB|CIF)-(\d{6})-(\d{2})(\d{2})?(?:-(FB|FS))?$/;
 
 export function formatProductOrderNumber(
   code: string,
@@ -73,18 +77,23 @@ export function formatProductOrderNumber(
   year: number,
   /** FB for the buyer portal (the default for a new number), FS for the supplier portal, null for a number without a suffix. */
   stage: StageSuffix | null = STAGE_1_SUFFIX,
+  /** The month (1 to 12) the number was issued. Left out only for a number issued before months were added. */
+  month?: number | null,
 ): string {
   const term = incoterm.toUpperCase() === "FOB" ? "FOB" : "CIF";
-  const base = code.toUpperCase() + "-" + term + "-" + String(sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0");
+  const mm = month && month >= 1 && month <= 12 ? String(month).padStart(2, "0") : "";
+  const base = code.toUpperCase() + "-" + term + "-" + String(sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0") + mm;
   return stage ? base + "-" + stage : base;
 }
 
 export function parseProductOrderNumber(
   value: string,
-): { code: string; incoterm: string; sequence: number; year: number; stage?: StageSuffix } | null {
+): { code: string; incoterm: string; sequence: number; year: number; month?: number; stage?: StageSuffix } | null {
   const m = PRODUCT_ORDER_NUMBER.exec(value.trim());
   if (!m) return null;
-  return { code: m[1], incoterm: m[2], sequence: Number(m[3]), year: 2000 + Number(m[4]), ...(m[5] ? { stage: m[5] as StageSuffix } : {}) };
+  const month = m[5] ? Number(m[5]) : undefined;
+  if (month !== undefined && (month < 1 || month > 12)) return null;
+  return { code: m[1], incoterm: m[2], sequence: Number(m[3]), year: 2000 + Number(m[4]), ...(month ? { month } : {}), ...(m[6] ? { stage: m[6] as StageSuffix } : {}) };
 }
 
 /** The same order number with another Incoterm (the buyer may change FOB or CIF before submitting). */
@@ -92,17 +101,18 @@ export function withIncoterm(orderNumber: string, incoterm: string): string {
   const parsed = parseProductOrderNumber(orderNumber);
   if (!parsed) return orderNumber;
   // The suffix (FB or FS) stays as it was; a number created before the suffixes existed stays without one.
-  return formatProductOrderNumber(parsed.code, incoterm, parsed.sequence, parsed.year, parsed.stage ?? null);
+  return formatProductOrderNumber(parsed.code, incoterm, parsed.sequence, parsed.year, parsed.stage ?? null, parsed.month ?? null);
 }
 
 /**
- * Allocates the next order number for a product: CODE-INCOTERM-NNNNNN-YY. One counter per year is
+ * Allocates the next order number for a product: CODE-INCOTERM-NNNNNN-YYMM. One counter per year is
  * shared by all products, so the sequence part is unique on its own.
  */
 export async function allocateProductOrderNumber(
   code: string,
   incoterm: string,
   year = new Date().getUTCFullYear(),
+  month = new Date().getUTCMonth() + 1,
 ): Promise<string> {
   if (!isMongoConfigured()) throw new Error("Database required for order number allocation");
   await tryConnectMongo();
@@ -113,10 +123,10 @@ export async function allocateProductOrderNumber(
       { $inc: { sequence: 1 } },
       { upsert: true, new: true },
     );
-    const number = formatProductOrderNumber(code, incoterm, counter.sequence, year);
+    const number = formatProductOrderNumber(code, incoterm, counter.sequence, year, STAGE_1_SUFFIX, month);
     const taken =
-      (await Transaction.exists({ transactionNumber: { $regex: "^[A-Z0-9]{2,8}-(FOB|CIF)-" + String(counter.sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0") + "(-(FB|FS))?$" } })) ||
-      (await PurchaseRequest.exists({ reference: { $regex: "^[A-Z0-9]{2,8}-(FOB|CIF)-" + String(counter.sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0") + "(-(FB|FS))?$" } }));
+      (await Transaction.exists({ transactionNumber: { $regex: "^[A-Z0-9]{2,8}-(FOB|CIF)-" + String(counter.sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0") + "(\\d{2})?(-(FB|FS))?$" } })) ||
+      (await PurchaseRequest.exists({ reference: { $regex: "^[A-Z0-9]{2,8}-(FOB|CIF)-" + String(counter.sequence).padStart(6, "0") + "-" + String(year % 100).padStart(2, "0") + "(\\d{2})?(-(FB|FS))?$" } }));
     if (!taken) return number;
   }
   throw new Error("Unable to allocate a unique order number");

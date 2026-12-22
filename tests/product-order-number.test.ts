@@ -28,3 +28,21 @@ describe("order numbers with a product code", () => {
     expect(withIncoterm("FK-S-2026-000001", "FOB")).toBe("FK-S-2026-000001");
   });
 });
+
+describe("order numbers with the month (from December 2026)", () => {
+  it("adds the month after the year", () => {
+    expect(formatProductOrderNumber("RPO", "CIF", 27, 2026, "FB", 12)).toBe("RPO-CIF-000027-2612-FB");
+    expect(formatProductOrderNumber("RPO", "FOB", 27, 2026, "FB", 1)).toBe("RPO-FOB-000027-2601-FB");
+    expect(formatProductOrderNumber("RPO", "CIF", 27, 2026, "FS", 12)).toBe("RPO-CIF-000027-2612-FS");
+  });
+  it("parses the month and still parses the old numbers without one", () => {
+    expect(parseProductOrderNumber("RPO-CIF-000027-2612-FB")).toEqual({ code: "RPO", incoterm: "CIF", sequence: 27, year: 2026, month: 12, stage: "FB" });
+    expect(parseProductOrderNumber("RPO-CIF-000027-26-FB")?.month).toBeUndefined();
+    expect(parseProductOrderNumber("RPO-CIF-000027-2613-FB")).toBeNull();
+    expect(parseProductOrderNumber("RPO-CIF-000027-2600-FB")).toBeNull();
+  });
+  it("a FOB change keeps the month and the stage", () => {
+    expect(withIncoterm("RPO-CIF-000027-2612-FB", "FOB")).toBe("RPO-FOB-000027-2612-FB");
+    expect(withIncoterm("RPO-CIF-000027-26-FB", "FOB")).toBe("RPO-FOB-000027-26-FB");
+  });
+});
