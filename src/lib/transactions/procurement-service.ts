@@ -68,7 +68,7 @@ export async function createProcurementTransaction(input: {
     }
   }
 
-  let buyerTx: { _id: Types.ObjectId; transactionNumber: string } | null = null;
+  let buyerTx: { _id: Types.ObjectId; transactionNumber: string; traceDigits?: string } | null = null;
   let buyerTerms: CommercialTermsLean | null = null;
   if (input.buyerTransactionId) {
     if (!Types.ObjectId.isValid(input.buyerTransactionId)) throw new Error("buyer_transaction_not_found");
@@ -77,8 +77,8 @@ export async function createProcurementTransaction(input: {
       side: "buyer",
       deletedAt: null,
     })
-      .select("transactionNumber")
-      .lean()) as { _id: Types.ObjectId; transactionNumber: string } | null;
+      .select("transactionNumber traceDigits")
+      .lean()) as { _id: Types.ObjectId; transactionNumber: string; traceDigits?: string } | null;
     if (!buyerTx) throw new Error("buyer_transaction_not_found");
     const already = await Transaction.findOne({ linkedTransactionId: buyerTx._id, side: "supplier", deletedAt: null })
       .select("_id")
@@ -102,6 +102,8 @@ export async function createProcurementTransaction(input: {
 
   const tx = await Transaction.create({
     transactionNumber,
+    // The supplier order carries the same admin-only digits as the buyer order it is linked to.
+    ...(buyerTx?.traceDigits ? { traceDigits: buyerTx.traceDigits, traceNumber: `${transactionNumber}-${buyerTx.traceDigits}` } : {}),
     transactionType: "supplier_purchase",
     side: "supplier",
     organizationId: new Types.ObjectId(input.supplierOrganizationId),

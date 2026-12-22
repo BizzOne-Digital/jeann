@@ -46,8 +46,22 @@ export async function createTransactionFromRequest(input: {
   const { agentOfRequest } = await import("@/lib/agents/agent-number");
   const agent = await agentOfRequest(pr);
 
+  // Admin-only traceable number. If it cannot be made the order is still created; the catch-up run fills it in later.
+  let traceDigits: string | null = null;
+  try {
+    const { traceDigitsFor, brokerOrgOfRequest } = await import("@/lib/trace/trace-number");
+    traceDigits = await traceDigitsFor({
+      agentOrganizationId: agent?.agentOrganizationId,
+      brokerOrganizationId: await brokerOrgOfRequest(pr),
+      buyerOrganizationId: pr.organizationId,
+    });
+  } catch (error) {
+    console.error("[trace] could not make the trace digits", error instanceof Error ? error.message : error);
+  }
+
   const tx = await Transaction.create({
     transactionNumber,
+    ...(traceDigits ? { traceDigits, traceNumber: `${transactionNumber}-${traceDigits}` } : {}),
     ...(agent ? { agentOrganizationId: agent.agentOrganizationId, agentNumber: agent.agentNumber } : {}),
     transactionType: "buyer_sale",
     side: "buyer",

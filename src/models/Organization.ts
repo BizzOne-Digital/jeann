@@ -28,6 +28,8 @@ export interface IOrganization {
   businessAddressLine1?: string;
   /** Agent ID (AG-000001), given to every agent organization. */
   agentNumber?: string;
+  /** Four-digit code of a broker or buyer, used only in the admin-only traceable order number. */
+  partyCode?: string;
   businessAddressCity?: string;
   businessAddressRegion?: string;
   businessAddressPostal?: string;
@@ -72,6 +74,7 @@ const organizationSchema = new Schema<IOrganization>(
     country: { type: String, required: true, uppercase: true, trim: true },
     businessAddressLine1: { type: String, trim: true },
     agentNumber: { type: String, trim: true },
+    partyCode: { type: String, trim: true },
     businessAddressCity: { type: String, trim: true },
     businessAddressRegion: { type: String, trim: true },
     businessAddressPostal: { type: String, trim: true },
@@ -119,6 +122,7 @@ const organizationSchema = new Schema<IOrganization>(
 organizationSchema.index({ normalizedLegalName: 1, country: 1 });
 organizationSchema.index({ type: 1, status: 1, deletedAt: 1 });
 organizationSchema.index({ agentNumber: 1 }, { unique: true, sparse: true });
+organizationSchema.index({ type: 1, partyCode: 1 }, { unique: true, partialFilterExpression: { partyCode: { $type: "string" } } });
 organizationSchema.index({ registrationNumber: 1, jurisdiction: 1 }, { sparse: true });
 
 export const Organization =

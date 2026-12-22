@@ -9,6 +9,7 @@ type Item = {
   transactionNumber: string;
   companyName?: string;
   agentNumber?: string | null;
+  traceNumber?: string | null;
   workflowLabel: string;
   side: string;
   transactionType: string;
@@ -55,7 +56,7 @@ export default function WorkspaceTransactionsPage() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <input
           className="field"
-          placeholder="Search by company name, Master Transaction ID or email"
+          placeholder="Search by company name, Transaction ID, trace number or email"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -93,6 +94,7 @@ export default function WorkspaceTransactionsPage() {
                 >
                   {t.transactionNumber}
                 </Link>
+                {t.traceNumber ? <p className="text-[11px] text-[var(--stone)]">Admin trace: {t.traceNumber}</p> : null}
                 <p className="text-xs text-[var(--stone)]">
                   {t.companyName ? `${t.companyName} · ` : ""}
                   {t.transactionType} · {t.side} · {t.workflowLabel}

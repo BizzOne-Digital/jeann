@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
 import { WORKFLOW_STATUS_LABELS } from "@/lib/transactions/workflow";
+import { hasAdminAccess } from "@/lib/auth/portal-access";
 import { PROCUREMENT_STATUS_LABELS } from "@/lib/transactions/procurement-workflow";
 
 export const runtime = "nodejs";
@@ -19,6 +20,8 @@ export async function GET(request: NextRequest) {
     }
 
     const { Transaction, Organization, User, OrganizationMembership } = await import("@/models");
+    // The traceable order number (with the agent, broker and buyer digits) is for admin only.
+    const isAdmin = await hasAdminAccess();
     const sp = request.nextUrl.searchParams;
     const filter: Record<string, unknown> = { deletedAt: null };
 
@@ -38,6 +41,7 @@ export async function GET(request: NextRequest) {
       filter.$or = [
         { transactionNumber: rx },
         { agentNumber: rx },
+        ...(isAdmin ? [{ traceNumber: rx }] : []),
         { organizationId: { $in: [...orgs.map((o) => o._id), ...memberships.map((m) => m.organizationId)] } },
       ];
     }
@@ -71,6 +75,7 @@ export async function GET(request: NextRequest) {
         transactionNumber: t.transactionNumber,
         companyName: orgName.get(String(t.organizationId)) ?? "",
         agentNumber: t.agentNumber ?? null,
+        traceNumber: isAdmin ? (t.traceNumber ?? null) : null,
         transactionType: t.transactionType,
         side: t.side,
         workflowStatus: t.workflowStatus,
