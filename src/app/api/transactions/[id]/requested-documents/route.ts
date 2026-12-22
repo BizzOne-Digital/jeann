@@ -23,7 +23,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const tx = await Transaction.findById(id).select("organizationId side").lean();
     if (!tx) return NextResponse.json({ error: "Not found." }, { status: 404 });
     if (!auth.ctx.isInternal) await assertOrgScope(auth.ctx.userId, String(tx.organizationId), "documents:read");
-    return NextResponse.json({ items: await listRequestedDocuments(id) });
+    return NextResponse.json({ items: await listRequestedDocuments(id, { staff: auth.ctx.isInternal }) });
   } catch (error) {
     return handleApiError(error);
   }

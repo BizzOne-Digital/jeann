@@ -12,6 +12,8 @@ type Item = {
   status: Status;
   cycleLabel: string;
   createdAt: string;
+  hasFile?: boolean;
+  supplierFileReady?: boolean;
 };
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -111,6 +113,30 @@ export function RequestedDocumentsPanel({
     ...cycleLabels.map((l) => ({ label: l, title: "Monthly round: " + monthName(l), rows: items.filter((i) => i.cycleLabel === l) })),
   ].filter((g) => g.rows.length > 0);
 
+  /** The supplier (or staff) uploads the file for an item. */
+  async function upload(id: string, file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.set("file", file);
+      const res = await fetch(`${base}/${id}/file`, { method: "POST", credentials: "same-origin", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "The file could not be uploaded.");
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The file could not be uploaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release(id: string) {
+    if (!window.confirm("Release this file to the buyer? Check first that it does not show the supplier's name or details.")) return;
+    await call(`${base}/${id}/release`, "POST");
+  }
+
   async function saveEdit(id: string) {
     if (await call(`${base}/${id}`, "PATCH", { title: editTitle.trim(), notes: editNotes.trim() })) setEditingId(null);
   }
@@ -124,7 +150,7 @@ export function RequestedDocumentsPanel({
         <p className="mt-1 text-xs text-[var(--stone)]">
           {mode === "supplier"
             ? "The documents and certificates Finekarts asks you to provide for this order."
-            : "Any document or certificate you need for this transaction. Finekarts asks its supplier for the same, and you can see where each one stands. Upload the files themselves in the Documents tab."}
+            : "Any document or certificate you need for this transaction. Finekarts asks its supplier for the same, and you can see where each one stands. When a document is ready, you can download it here."}
         </p>
       </div>
 
@@ -166,6 +192,27 @@ export function RequestedDocumentsPanel({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {it.hasFile ? (
+                      <a className="btn text-xs" href={`${base}/${it.id}/file`}>
+                        Download
+                      </a>
+                    ) : null}
+                    {isStaff && mode === "buyer" && it.supplierFileReady ? (
+                      <>
+                        <a className="btn text-xs" href={`${base}/${it.id}/file?source=supplier`}>
+                          Check the supplier's file
+                        </a>
+                        <button type="button" className="btn btn-primary text-xs" disabled={busy} onClick={() => release(it.id)}>
+                          Release to the buyer
+                        </button>
+                      </>
+                    ) : null}
+                    {(mode === "supplier" || isStaff) ? (
+                      <label className="btn cursor-pointer text-xs">
+                        {it.hasFile ? "Replace the file" : mode === "supplier" ? "Upload the file" : "Provide a file"}
+                        <input type="file" className="hidden" accept="application/pdf,image/png,image/jpeg" disabled={busy} onChange={(e) => { void upload(it.id, e.target.files?.[0]); e.target.value = ""; }} />
+                      </label>
+                    ) : null}
                     {isStaff ? (
                       <>
                         <select

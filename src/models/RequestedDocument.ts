@@ -25,6 +25,11 @@ export interface IRequestedDocument {
   cycleLabel?: string;
   /** The matching item on the linked transaction (the supplier order, for a buyer item). */
   mirroredItemId?: Types.ObjectId;
+  /**
+   * The file for this item. On a supplier item it is what the supplier uploaded. On a buyer item it is set only when Finekarts has
+   * released it to the buyer, so the presence of a file there means the buyer may download it.
+   */
+  file?: { storageKey: string; mimeType: string; size: number; checksum: string; uploadedAt: Date; uploadedByUserId?: Types.ObjectId };
   deletedAt?: Date | null;
 }
 
@@ -46,6 +51,20 @@ const requestedDocumentSchema = new Schema<IRequestedDocument>(
     },
     cycleLabel: { type: String, trim: true, match: /^\d{4}-(0[1-9]|1[0-2])$/ },
     mirroredItemId: { type: Schema.Types.ObjectId, ref: "RequestedDocument" },
+    file: {
+      type: new Schema(
+        {
+          storageKey: { type: String, required: true },
+          mimeType: { type: String, required: true },
+          size: { type: Number, required: true },
+          checksum: { type: String, required: true },
+          uploadedAt: { type: Date, required: true },
+          uploadedByUserId: { type: Schema.Types.ObjectId, ref: "User" },
+        },
+        { _id: false },
+      ),
+      required: false,
+    },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },

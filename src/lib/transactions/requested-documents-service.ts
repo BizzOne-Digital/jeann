@@ -18,6 +18,10 @@ export type RequestedDocumentView = {
   /** The month of a monthly round (for example 2026-12); empty for the documents of the contract itself. */
   cycleLabel: string;
   createdAt: string;
+  /** A file is attached. For the buyer this is true only after Finekarts released it. */
+  hasFile: boolean;
+  /** Staff only: the supplier has uploaded the file and it has not been released to the buyer yet. */
+  supplierFileReady?: boolean;
 };
 
 export const REQUESTED_DOCUMENT_STATUS_LABEL: Record<RequestedDocumentStatus, string> = {
@@ -34,6 +38,7 @@ function view(d: {
   status: RequestedDocumentStatus;
   cycleLabel?: string | null;
   createdAt?: Date | string;
+  file?: unknown;
 }): RequestedDocumentView {
   return {
     cycleLabel: d.cycleLabel ?? "",
@@ -43,16 +48,28 @@ function view(d: {
     requestedBy: d.requestedBy,
     status: d.status,
     createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : "",
+    hasFile: !!d.file,
   };
 }
 
-export async function listRequestedDocuments(transactionId: string): Promise<RequestedDocumentView[]> {
+export async function listRequestedDocuments(transactionId: string, opts: { staff?: boolean } = {}): Promise<RequestedDocumentView[]> {
   await tryConnectMongo();
   const { RequestedDocument } = await import("@/models");
   const rows = await RequestedDocument.find({ transactionId: new Types.ObjectId(transactionId), deletedAt: null })
     .sort({ createdAt: 1 })
     .lean();
-  return rows.map(view);
+  const out = rows.map(view);
+  if (opts.staff) {
+    // The supplier's file is held back until staff have checked it (it must not show who the supplier is) and released it.
+    const mirrorIds = rows.filter((r) => r.mirroredItemId && !r.file).map((r) => r.mirroredItemId);
+    const withFile = new Set(
+      (await RequestedDocument.find({ _id: { $in: mirrorIds }, file: { $exists: true }, deletedAt: null }).select("_id").lean()).map((m) => String(m._id)),
+    );
+    rows.forEach((r, i) => {
+      if (r.mirroredItemId && !r.file && withFile.has(String(r.mirroredItemId))) out[i].supplierFileReady = true;
+    });
+  }
+  return out;
 }
 
 async function linkedSupplierOrder(buyerTransactionId: Types.ObjectId) {
@@ -284,4 +301,106 @@ export async function copyRequestedDocumentsToSupplierOrder(input: {
     copied += 1;
   }
   return copied;
+}
+
+export class RequestedFileError extends Error {
+  constructor(message: string, public status = 422) {
+    super(message);
+  }
+}
+
+export const REQUESTED_FILE_MAX_BYTES = 15 * 1024 * 1024;
+
+/**
+ * Attaches a file to a requested document. A supplier (or staff for the supplier) uploads on the supplier item; the buyer's item
+ * is told the document has been received but does NOT get the file. Staff attaching to a buyer item gives it to the buyer at once.
+ */
+export async function attachRequestedDocumentFile(input: {
+  transactionId: string;
+  itemId: string;
+  buffer: Buffer;
+  mimeType: string;
+  userId: string;
+  actor: "supplier" | "staff";
+}): Promise<RequestedDocumentView> {
+  await tryConnectMongo();
+  const { RequestedDocument, Transaction } = await import("@/models");
+  const { getStorageProvider } = await import("@/lib/storage");
+  const { checksumBuffer } = await import("@/lib/files/kyb-upload");
+  const { nanoid } = await import("nanoid");
+  const item = await RequestedDocument.findOne({ _id: input.itemId, transactionId: new Types.ObjectId(input.transactionId), deletedAt: null });
+  if (!item) throw new RequestedFileError("Not found.", 404);
+  const tx = await Transaction.findById(input.transactionId).select("transactionNumber").lean();
+
+  const key = `trade/requested/${input.transactionId}/${String(item._id)}/${nanoid(16)}`;
+  await getStorageProvider().putPrivate({ key, body: input.buffer, mimeType: input.mimeType });
+  item.file = { storageKey: key, mimeType: input.mimeType, size: input.buffer.length, checksum: checksumBuffer(input.buffer), uploadedAt: new Date(), uploadedByUserId: new Types.ObjectId(input.userId) };
+  if (item.side === "supplier") item.status = "received_from_supplier";
+  else item.status = "provided_to_buyer";
+  await item.save();
+
+  if (item.side === "supplier" && item.mirroredItemId) {
+    await RequestedDocument.updateOne({ _id: item.mirroredItemId, status: "requested" }, { $set: { status: "received_from_supplier" } });
+  }
+  await writeAuditEvent({
+    action: "requested_document.file_uploaded",
+    targetType: "transaction",
+    targetId: input.transactionId,
+    actorUserId: input.userId,
+    metadata: { itemId: input.itemId, title: item.title, side: item.side, actor: input.actor, checksum: item.file.checksum },
+  });
+  if (item.side === "supplier") {
+    const { notifyAdmins } = await import("@/lib/notifications/service");
+    await notifyAdmins({
+      type: "requested_document_received",
+      title: `Order ${tx?.transactionNumber ?? ""}: the supplier uploaded "${item.title}"`,
+      body: "Check that the file does not show the supplier's identity, then release it to the buyer.",
+      href: `/workspace/transactions/${input.transactionId}`,
+    });
+  } else {
+    await notifyBuyerOfDocument(item, tx?.transactionNumber);
+  }
+  return view(item);
+}
+
+async function notifyBuyerOfDocument(item: { organizationId: Types.ObjectId; transactionId: Types.ObjectId; title: string }, orderNumber?: string) {
+  const { OrganizationMembership, User } = await import("@/models");
+  const { notifyUser } = await import("@/lib/notifications/service");
+  const members = await OrganizationMembership.find({ organizationId: item.organizationId, status: "active", deletedAt: null }).select("userId").lean();
+  const users = await User.find({ _id: { $in: members.map((m) => m.userId) }, deletedAt: null, status: "active" }).lean();
+  for (const u of users) {
+    await notifyUser({
+      userId: u._id,
+      organizationId: item.organizationId,
+      type: "requested_document_provided",
+      title: `Order ${orderNumber ?? ""}: "${item.title}" is ready to download`,
+      body: "Finekarts has added the document you requested.",
+      href: `/portal/buyer/transactions/${String(item.transactionId)}`,
+      email: { to: u.email, subject: `A document you requested is ready (order ${orderNumber ?? ""})`, text: `Finekarts has added "${item.title}" to your order ${orderNumber ?? ""}. Sign in to your portal to download it.\n\nFinekarts Trade Desk` },
+    });
+  }
+}
+
+/** Staff release the supplier's file to the buyer's item, under the buyer's own transaction. The supplier is never named. */
+export async function releaseRequestedDocumentToBuyer(input: { transactionId: string; itemId: string; userId: string }): Promise<RequestedDocumentView> {
+  await tryConnectMongo();
+  const { RequestedDocument, Transaction } = await import("@/models");
+  const item = await RequestedDocument.findOne({ _id: input.itemId, transactionId: new Types.ObjectId(input.transactionId), side: "buyer", deletedAt: null });
+  if (!item) throw new RequestedFileError("Not found.", 404);
+  const mirror = item.mirroredItemId ? await RequestedDocument.findOne({ _id: item.mirroredItemId, deletedAt: null }).lean() : null;
+  if (!mirror?.file) throw new RequestedFileError("The supplier has not uploaded a file for this document yet.", 409);
+  item.file = mirror.file;
+  item.status = "provided_to_buyer";
+  await item.save();
+  await RequestedDocument.updateOne({ _id: mirror._id }, { $set: { status: "received_from_supplier" } });
+  const tx = await Transaction.findById(input.transactionId).select("transactionNumber").lean();
+  await writeAuditEvent({
+    action: "requested_document.released_to_buyer",
+    targetType: "transaction",
+    targetId: input.transactionId,
+    actorUserId: input.userId,
+    metadata: { itemId: input.itemId, title: item.title, checksum: mirror.file.checksum },
+  });
+  await notifyBuyerOfDocument(item, tx?.transactionNumber);
+  return view(item);
 }
