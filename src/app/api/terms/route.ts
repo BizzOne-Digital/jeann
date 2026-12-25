@@ -45,6 +45,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid terms acceptance." }, { status: 422 });
   }
 
+  // Only a published version of a document can be accepted (a draft or an invented version cannot).
+  const { TermsDocument } = await import("@/models");
+  const published = await TermsDocument.exists({
+    key: parsed.data.termsKey,
+    version: parsed.data.termsVersion,
+    publishedAt: { $ne: null },
+  });
+  if (!published) return NextResponse.json({ error: "These terms are not available for acceptance." }, { status: 422 });
+
   const ip = getClientIp(request);
   const ua = request.headers.get("user-agent");
   const meta = auditRequestMeta(request);

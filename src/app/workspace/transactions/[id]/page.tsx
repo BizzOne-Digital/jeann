@@ -3,6 +3,7 @@ import { TransactionWorkspaceTabs } from "@/components/portal/TransactionWorkspa
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { Types } from "mongoose";
 import { hasAdminAccess, requirePortalAccess } from "@/lib/auth/portal-access";
+import { BankingAdviserPanel } from "@/components/portal/BankingAdviserPanel";
 
 export default async function WorkspaceTransactionDetailPage({
   params,
@@ -39,6 +40,7 @@ export default async function WorkspaceTransactionDetailPage({
       description="Steps 1–6, documents, finance, banking, and staff actions."
     >
       {showCostSchedule ? <p className="mb-3 text-sm"><a className="underline" href={`/workspace/transactions/${id}/audit`}>Audit trail of this order (managers only)</a></p> : null}
+      {showCostSchedule ? <BankingAdviserPanel transactionId={id} /> : null}
       {traceNumber ? (
         <div className="mb-3 rounded border border-[var(--line)] bg-white px-4 py-2 text-sm">
           <span className="text-[var(--stone)]">Admin trace number (agent, broker, buyer): </span>

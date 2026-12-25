@@ -8,6 +8,17 @@ import { notifyAdmins } from "@/lib/notifications/service";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 import { createIntermediaryDocument } from "@/lib/portal/intermediary-document";
 import { openRequestFromIntermediaryDeal } from "@/lib/transactions/intermediary-intake";
+import { pendingIntermediaryTerms } from "@/lib/terms/intermediary-gate";
+
+/** An agent or broker who has not accepted the current terms cannot submit or reply. */
+async function termsBlock(kind: IntermediaryKind, userId: string, orgId: string) {
+  const pending = await pendingIntermediaryTerms(kind, userId, orgId);
+  if (!pending.length) return null;
+  return NextResponse.json(
+    { error: "Please accept the current terms and conditions in your portal before you continue.", code: "terms_pending" },
+    { status: 403 },
+  );
+}
 
 /**
  * Agents and brokers are two separate portals with different responsibilities:
@@ -100,6 +111,8 @@ export async function replyToIntermediaryDeal(request: NextRequest, kind: Interm
     if ("error" in auth) return auth.error;
     const orgId = organizationIdFor(kind, auth.ctx);
     if (!orgId) return NextResponse.json({ error: `No ${kind} organization.` }, { status: 403 });
+    const blockedReply = await termsBlock(kind, auth.ctx.userId, orgId);
+    if (blockedReply) return blockedReply;
     if (!/^[a-f0-9]{24}$/i.test(dealId)) return NextResponse.json({ error: "Submission not found." }, { status: 404 });
 
     const body = z.object({ message: z.string().trim().min(2).max(4000) }).safeParse(await request.json().catch(() => ({})));
@@ -152,6 +165,8 @@ export async function submitIntermediaryDeal(request: NextRequest, kind: Interme
     if ("error" in auth) return auth.error;
     const orgId = organizationIdFor(kind, auth.ctx);
     if (!orgId) return NextResponse.json({ error: `No ${kind} organization.` }, { status: 403 });
+    const blockedSubmit = await termsBlock(kind, auth.ctx.userId, orgId);
+    if (blockedSubmit) return blockedSubmit;
 
     const form = await request.formData();
     // "upload": post the LOI or ICPO received from the end buyer. "create": prepare a new one in the portal.

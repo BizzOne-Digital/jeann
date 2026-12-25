@@ -144,3 +144,4 @@ export * from "./KybValidationRecord";
 export * from "./CompanySignature";
 export * from "./PsaReminder";
 export * from "./EndBuyerLink";
+export * from "./CommissionSchedule";
