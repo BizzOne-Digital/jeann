@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { requireApiAuth, handleApiError } from "@/lib/api/require-api-auth";
-import { CommissionError, createCommissionSchedule, schedulePublicView } from "@/lib/commission/service";
-import { BASE_RATE_PER_MT, CAP_PER_MT } from "@/lib/commission/rules";
+import { CommissionError, createCommissionSchedule, getCommissionRules, schedulePublicView } from "@/lib/commission/service";
 import { tryConnectMongo } from "@/lib/db/mongoose";
 
 export const runtime = "nodejs";
@@ -23,7 +22,7 @@ export async function GET() {
     ]);
     const nameOf = new Map(orgs.map((o) => [String(o._id), o.legalName]));
     return NextResponse.json({
-      rules: { base: BASE_RATE_PER_MT, cap: CAP_PER_MT },
+      rules: await getCommissionRules(),
       organizations: orgs.map((o) => ({ id: String(o._id), name: o.legalName, type: o.type, agentNumber: o.agentNumber ?? "" })),
       schedules: schedules.map((s) => ({ ...schedulePublicView(s), organizationName: nameOf.get(String(s.intermediaryOrganizationId)) ?? "", kind: s.intermediaryKind })),
     });

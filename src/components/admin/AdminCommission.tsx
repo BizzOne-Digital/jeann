@@ -13,11 +13,16 @@ export function AdminCommission() {
   const [data, setData] = useState<Data | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState({ base: "", cap: "" });
   const [f, setF] = useState({ organizationId: "", contractReference: "", commodity: "", totalMt: "", ratePerMt: "", currency: "USD", deliveries: "1", transactionId: "", notes: "" });
 
   const load = useCallback(async () => {
     const res = await fetch(API, { credentials: "same-origin" });
-    if (res.ok) setData(await res.json());
+    if (res.ok) {
+      const d = await res.json();
+      setData(d);
+      setRules({ base: String(d.rules.base), cap: String(d.rules.cap) });
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -44,6 +49,11 @@ export function AdminCommission() {
     if (ok) setF({ ...f, contractReference: "", commodity: "", totalMt: "", ratePerMt: "", deliveries: "1", transactionId: "", notes: "" });
   }
 
+  async function saveRules() {
+    if (!window.confirm("Change the base rate and the cap? Schedules already issued keep their rate.")) return;
+    await post(`${API}/rules`, { base: Number(rules.base), cap: Number(rules.cap) }, "Base rate and cap saved.");
+  }
+
   function earned(s: Schedule, d: Delivery) {
     const v = window.prompt(`Net metric tons discharged for delivery ${d.sequence}`, String(d.plannedMt));
     if (v && Number(v) > 0) void post(`${API}/${s.id}`, { action: "earned", sequence: d.sequence, dischargedMt: Number(v) }, "Delivery marked as earned.");
@@ -60,6 +70,15 @@ export function AdminCommission() {
   if (!data) return <p className="text-sm text-[var(--stone)]">Loading…</p>;
   return (
     <div className="space-y-6">
+      <div className="space-y-2 rounded border border-[var(--line)] p-4 text-sm">
+        <h2 className="font-medium text-[var(--navy)]">Base rate and cap (per metric ton)</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <label>Base rate <input className="input w-24" inputMode="decimal" value={rules.base} onChange={(e) => setRules({ ...rules, base: e.target.value })} /></label>
+          <label>Cap <input className="input w-24" inputMode="decimal" value={rules.cap} onChange={(e) => setRules({ ...rules, cap: e.target.value })} /></label>
+          <button type="button" className="btn text-sm" disabled={busy || !rules.base || !rules.cap} onClick={saveRules}>Save</button>
+        </div>
+        <p className="text-[var(--stone)]">The same cap applies to all agents and brokers. A new cap applies to schedules issued from now on.</p>
+      </div>
       <div className="space-y-3 rounded border border-[var(--line)] p-4 text-sm">
         <h2 className="font-medium text-[var(--navy)]">Issue a commission schedule</h2>
         <p className="text-[var(--stone)]">Base rate {data.rules.base.toFixed(2)} per metric ton, cap {data.rules.cap.toFixed(2)} per metric ton. Currency follows the contract: USD outside Canada, CAD within Canada.</p>

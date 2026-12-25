@@ -3,7 +3,7 @@ import { customAlphabet } from "nanoid";
 import { writeAuditEvent } from "@/lib/audit/log";
 import { notifyUser } from "@/lib/notifications/service";
 import { tryConnectMongo } from "@/lib/db/mongoose";
-import { deliveryAmount, validateRate } from "@/lib/commission/rules";
+import { BASE_RATE_PER_MT, CAP_PER_MT, deliveryAmount, validateRate } from "@/lib/commission/rules";
 
 export class CommissionError extends Error {
   constructor(message: string, public status = 422) {
@@ -12,6 +12,33 @@ export class CommissionError extends Error {
 }
 
 const refId = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
+
+/** The base rate and cap in force: what a manager saved, otherwise the starting values. */
+export async function getCommissionRules(): Promise<{ base: number; cap: number }> {
+  await tryConnectMongo();
+  const { CommissionSettings } = await import("@/models");
+  const row = await CommissionSettings.findOne({ key: "default" }).lean();
+  return { base: row?.baseRatePerMt ?? BASE_RATE_PER_MT, cap: row?.capPerMt ?? CAP_PER_MT };
+}
+
+export async function saveCommissionRules(base: number, cap: number, actorUserId: string) {
+  await tryConnectMongo();
+  const { CommissionSettings } = await import("@/models");
+  const before = await getCommissionRules();
+  await CommissionSettings.findOneAndUpdate(
+    { key: "default" },
+    { $set: { baseRatePerMt: base, capPerMt: cap, updatedByUserId: new Types.ObjectId(actorUserId) }, $setOnInsert: { key: "default" } },
+    { upsert: true },
+  );
+  await writeAuditEvent({
+    action: "commission.rules_changed",
+    targetType: "commission_settings",
+    targetId: "default",
+    actorUserId,
+    result: "success",
+    metadata: { before, after: { base, cap } },
+  });
+}
 
 export type ScheduleInput = {
   organizationId: string;
@@ -26,7 +53,8 @@ export type ScheduleInput = {
 };
 
 export async function createCommissionSchedule(input: ScheduleInput, actorUserId: string) {
-  const rateError = validateRate(input.ratePerMt);
+  const rules = await getCommissionRules();
+  const rateError = validateRate(input.ratePerMt, rules.cap);
   if (rateError) throw new CommissionError(rateError);
   if (!input.deliveries.length) throw new CommissionError("Add at least one delivery.");
   await tryConnectMongo();
