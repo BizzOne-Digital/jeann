@@ -13,14 +13,14 @@ export default async function IntermediaryTermsPage() {
   const canEdit = Boolean(ctx && hasPermission(ctx.permissions, "users:write"));
   return (
     <PortalPage
-      title="Agent and Broker Terms"
-      description="An agent or broker must accept the terms and conditions before the account can trade. Save a draft, edit it later, and publish when it is final; a new published version asks every agent or broker to accept again."
+      title="Agent, Broker and Buyer Terms"
+      description="An agent, broker or buyer must accept the terms and conditions before the account can trade. Save a draft, edit it later, and publish when it is final; a new published version asks every account of that type to accept again."
     >
       {canEdit ? (
         <AdminIntermediaryTerms />
       ) : (
         <p className="rounded border border-[var(--line)] p-4 text-sm text-[var(--stone)]">
-          Only managers can view and edit the agent and broker terms. Please ask a manager if the text needs to change.
+          Only managers can view and edit the agent, broker and buyer terms. Please ask a manager if the text needs to change.
         </p>
       )}
     </PortalPage>

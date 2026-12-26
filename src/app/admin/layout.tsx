@@ -30,7 +30,7 @@ const GROUPS: PortalLinkGroup[] = [
       { label: "Agents, Brokers and Suppliers (review)", href: "/admin/organizations" },
       { label: "Supplier Offers", href: "/admin/supplier-offers" },
       { label: "Invitations", href: "/admin/invitations" },
-      { label: "Agent and Broker Terms", href: "/admin/intermediary-terms" },
+      { label: "Agent, Broker and Buyer Terms", href: "/admin/intermediary-terms" },
       { label: "Agent and Broker Commission", href: "/admin/commission" },
       { label: "Agent Submissions", href: "/admin/agent-deals" },
       { label: "Broker Submissions", href: "/admin/broker-deals" },

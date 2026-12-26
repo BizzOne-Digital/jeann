@@ -6,11 +6,11 @@ import { tryConnectMongo } from "@/lib/db/mongoose";
 
 export const runtime = "nodejs";
 
-const KEYS = ["agent_portal_terms", "broker_portal_terms"] as const;
+const KEYS = ["agent_portal_terms", "broker_portal_terms", "buyer_portal_terms"] as const;
 
 type Slim = { version: number; title: string; body: string; at: Date | null };
 
-/** Published version and unpublished draft of the agent terms and of the broker terms. */
+/** Published version and unpublished draft of the agent, broker and buyer terms. */
 export async function GET() {
   try {
     const auth = await requireApiAuth({ permissions: "users:write" });
@@ -43,8 +43,8 @@ const schema = z.object({
 });
 
 /**
- * Saves a draft (nobody is asked to accept it) or publishes the terms. Every publish is a new version: every agent (or
- * broker) account then has to accept it before it can trade. Acceptances are stored with date, version and a hashed IP.
+ * Saves a draft (nobody is asked to accept it) or publishes the terms. Every publish is a new version: every agent, broker
+ * or buyer account then has to accept it before it can trade. Acceptances are stored with date, version and a hashed IP.
  */
 export async function POST(request: NextRequest) {
   try {

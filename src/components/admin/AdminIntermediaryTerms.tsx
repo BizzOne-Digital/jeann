@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type Slim = { version: number; title: string; body: string; at: string | null };
 type Row = { key: string; published: Slim | null; draft: Slim | null };
 
-const LABEL: Record<string, string> = { agent_portal_terms: "Agent terms and conditions", broker_portal_terms: "Broker terms and conditions" };
+const LABEL: Record<string, string> = { agent_portal_terms: "Agent terms and conditions", broker_portal_terms: "Broker terms and conditions", buyer_portal_terms: "Buyer terms and conditions" };
 const API = "/api/admin/intermediary-terms";
 
 export function AdminIntermediaryTerms() {
@@ -42,14 +42,14 @@ export function AdminIntermediaryTerms() {
   }
 
   async function send(action: "save_draft" | "publish") {
-    if (action === "publish" && !window.confirm("Publish this text? Every agent or broker will have to accept this new version before they can trade.")) return;
+    if (action === "publish" && !window.confirm("Publish this text? Every account of this type will have to accept this new version before it can trade.")) return;
     setBusy(true);
     setMsg(null);
     const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, action, title, body }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.ok) {
-      setMsg({ ok: true, text: action === "publish" ? `Published as version ${data.version}. Agents and brokers must now accept it before they can trade.` : "Draft saved. Nobody is asked to accept it until you publish." });
+      setMsg({ ok: true, text: action === "publish" ? `Published as version ${data.version}. Accounts of this type must now accept it before they can trade.` : "Draft saved. Nobody is asked to accept it until you publish." });
       void load(key);
     } else setMsg({ ok: false, text: data.error ?? "Could not save the terms." });
   }
@@ -83,6 +83,7 @@ export function AdminIntermediaryTerms() {
         <select className="input" value={key} onChange={(e) => chooseKey(e.target.value)}>
           <option value="agent_portal_terms">Agent terms and conditions</option>
           <option value="broker_portal_terms">Broker terms and conditions</option>
+          <option value="buyer_portal_terms">Buyer terms and conditions</option>
         </select>
         <p className="text-xs text-[var(--stone)]">
           {current?.draft ? "Editing your saved draft." : current?.published ? "Editing the published text. Saving keeps it as a draft; the published version stays as it is until you publish." : "Paste the full terms text."}
