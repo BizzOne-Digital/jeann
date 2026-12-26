@@ -147,3 +147,4 @@ export * from "./EndBuyerLink";
 export * from "./CommissionSchedule";
 export * from "./CommissionSettings";
 export * from "./ManagerNote";
+export * from "./EmployeeProfile";

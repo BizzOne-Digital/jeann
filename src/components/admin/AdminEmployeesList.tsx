@@ -77,7 +77,7 @@ export function AdminEmployeesList({ employees }: { employees: AdminEmployeeItem
               return (
                 <tr key={employee._id} className="border-b border-[var(--line)] align-top last:border-0">
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-[var(--navy)]">{employee.name}</p>
+                    <a href={`/admin/employees/${employee.userId}`} className="font-semibold text-[var(--navy)] underline">{employee.name}</a>
                     <p className="mt-0.5 text-xs text-[var(--stone)]">{employee.email}</p>
                   </td>
                   <td className="px-4 py-3">
