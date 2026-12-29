@@ -20,7 +20,8 @@ const schema = z.object({
   paymentTerms: z.string().optional(),
   validity: z.string().optional(),
   notes: z.string().optional(),
-  details: z.record(z.string(), z.string().max(500)).optional(),
+  // The standard text of some parts (the stipulated documents, for example) is longer than 1,200 characters.
+  details: z.record(z.string(), z.string().max(5000)).optional(),
 });
 
 export async function GET(
