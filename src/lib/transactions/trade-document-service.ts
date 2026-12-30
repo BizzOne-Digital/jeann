@@ -16,6 +16,7 @@ import { PLACEHOLDER_LABELS, placeholderValues, renderTemplateLines, renderTempl
 import { lcDeadlineLabel, missingPsaClauses, normalizeLcDeadlineHours, PROFORMA_DEADLINE_CLAUSE, resolveLcDeadline } from "@/lib/contracts/psa-terms";
 import { embedRichFonts, renderRichText } from "@/lib/documents/rich-text-pdf";
 import { loadCompanyImage } from "@/lib/documents/signature-image";
+import { bankPrefill } from "@/lib/company/bank-details";
 import { FINEKARTS_DETAILS } from "@/lib/contracts/company-details";
 import { amountInWords } from "@/lib/finance/amount-words";
 import { swiftDate } from "@/lib/contracts/lc-dates";
@@ -134,6 +135,9 @@ export async function buildDocumentPrefill(
     out.sellerRepresentative = FINEKARTS_DETAILS.representative;
     out.sellerTitle = FINEKARTS_DETAILS.representativeTitle;
     out.documentsAddress = FINEKARTS_DETAILS.courierAddress;
+    // Finekarts is the seller on a buyer order, so its own bank details (entered once by a manager) fill the seller bank parts.
+    const { CompanyBankDetails } = await import("@/models");
+    Object.assign(out, bankPrefill(await CompanyBankDetails.findOne({ key: "default" }).lean()));
   }
   // Details the organization entered in its own portal fill the contact, signatory, consignee and bank parts.
   // Nothing that is already set above is overwritten, and staff can still correct any field by hand.

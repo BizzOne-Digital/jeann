@@ -60,9 +60,12 @@ const GROUPS: PortalLinkGroup[] = [
     ],
   },
   {
-    title: "Staff",
+    title: "Staff and company",
     defaultOpen: true,
-    links: [{ label: "Employees & Roles", href: "/admin/employees" }],
+    links: [
+      { label: "Employees & Roles", href: "/admin/employees" },
+      { label: "Company bank details", href: "/admin/company-bank" },
+    ],
   },
   {
     title: "Website content",

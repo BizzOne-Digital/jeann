@@ -148,3 +148,4 @@ export * from "./CommissionSchedule";
 export * from "./CommissionSettings";
 export * from "./ManagerNote";
 export * from "./EmployeeProfile";
+export * from "./CompanyBankDetails";
