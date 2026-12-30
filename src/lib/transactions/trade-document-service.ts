@@ -594,6 +594,9 @@ async function buildPdf(input: {
   structuredData: Record<string, unknown>;
   clauseTexts: string[];
 }): Promise<Uint8Array> {
+  // The PSA is signed by the other party first: the Finekarts signature and stamp are added only afterwards
+  // (on the counter-signature page), so the PSA sent for signature never carries them.
+  const printCompanySignature = !input.isDraft && input.documentType !== "spa";
   const pdf = await PDFDocument.create();
   pdf.setTitle(input.title);
   pdf.setSubject(
@@ -607,7 +610,7 @@ async function buildPdf(input: {
   // The preloaded Finekarts signature prints on final (approved) documents only, never on drafts.
   let signature: Awaited<ReturnType<typeof pdf.embedPng>> | undefined;
   let seal: Awaited<ReturnType<typeof pdf.embedPng>> | undefined;
-  if (!input.isDraft) {
+  if (printCompanySignature) {
     const sigPng = await loadCompanyImage("signature");
     if (sigPng) signature = await pdf.embedPng(sigPng);
     const sealPng = await loadCompanyImage("seal");

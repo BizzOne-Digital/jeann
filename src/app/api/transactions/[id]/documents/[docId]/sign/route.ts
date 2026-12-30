@@ -7,6 +7,9 @@ import { assertSignAllowed } from "@/lib/transactions/step-service";
 import { assertSupplierTransactionAccess } from "@/lib/transactions/supplier-access";
 import { assertBuyerTransactionAccess } from "@/lib/transactions/buyer-access";
 
+import { buildSignedPdf, readStoredObject } from "@/lib/end-buyer/sign";
+import { loadCompanyImage } from "@/lib/documents/signature-image";
+
 export const runtime = "nodejs";
 
 export async function POST(
@@ -64,11 +67,45 @@ export async function POST(
     const signatoryName = String(form.get("signatoryName") ?? "");
     const signatoryTitle = form.get("signatoryTitle") ? String(form.get("signatoryTitle")) : undefined;
 
-    if (!(file instanceof File) || !versionId || !signatoryName) {
+    // Finekarts counter-signs the PSA after the buyer: with no file, the saved Finekarts signature and stamp are placed
+    // on a counter-signature page added to the PSA the buyer signed.
+    const useSaved = auth.ctx.isInternal && doc.documentType === "spa" && !(file instanceof File);
+    if ((!(file instanceof File) && !useSaved) || !versionId || !signatoryName) {
       return NextResponse.json({ error: "Invalid signature upload." }, { status: 422 });
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    let buffer: Buffer;
+    let uploadName = "signed.pdf";
+    let uploadMime = "application/pdf";
+    if (useSaved) {
+      const { DocumentVersion } = await import("@/models");
+      const target = await DocumentVersion.findOne({ _id: versionId, documentId: docId }).lean();
+      const signaturePng = await loadCompanyImage("signature");
+      if (!target) return NextResponse.json({ error: "Not found." }, { status: 404 });
+      if (!signaturePng) {
+        return NextResponse.json({ error: "The Finekarts signature is not saved yet. Upload it in Admin > Signature and stamp, or upload a signed copy." }, { status: 422 });
+      }
+      const sealPng = await loadCompanyImage("seal");
+      const original = target.storageKey ? await readStoredObject(target.storageKey).catch(() => null) : null;
+      buffer = await buildSignedPdf({
+        original,
+        originalChecksum: String(target.checksum ?? ""),
+        documentTitle: "PSA - counter-signature by Finekarts",
+        orderNumber: tx.transactionNumber,
+        signatoryName,
+        signatoryTitle,
+        signature: signaturePng,
+        signatureKind: "png",
+        stamp: sealPng ? { image: sealPng, kind: "png" } : undefined,
+        signedAt: new Date(),
+      });
+      uploadName = `countersigned-${docId}.pdf`;
+    } else {
+      const f2 = file as File;
+      buffer = Buffer.from(await f2.arrayBuffer());
+      uploadName = f2.name;
+      uploadMime = f2.type || "application/pdf";
+    }
     const meta = auditRequestMeta(request);
 
     const result = await uploadSignedDocument({
@@ -78,8 +115,8 @@ export async function POST(
       signatoryName,
       signatoryTitle,
       buffer,
-      filename: file.name,
-      mimeType: file.type || "application/pdf",
+      filename: uploadName,
+      mimeType: uploadMime,
       method: auth.ctx.isInternal ? "admin_recorded_external" : "controlled_upload",
       signer,
       organizationId: access.organizationId,

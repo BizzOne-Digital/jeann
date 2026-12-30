@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PassportCamera } from "@/components/portal/PassportCamera";
 
 type Method = "drawn" | "image" | "signed_copy";
 
@@ -123,6 +124,7 @@ export function EndBuyerSign({ token }: { token: string }) {
       <label className="grid gap-1 text-sm">A copy of your passport (PDF, PNG or JPG)
         <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setPassport(e.target.files?.[0] ?? null)} />
       </label>
+      <PassportCamera onFile={setPassport} />
 
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>I have read this document and I agree to it. I sign it on my own behalf or for the company I am authorized to represent.</span></label>

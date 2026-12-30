@@ -225,12 +225,13 @@ export function AdminSevenSteps({
   async function signDoc(e: FormEvent<HTMLFormElement>, d: Doc) {
     e.preventDefault();
     const file = (e.currentTarget.elements.namedItem("signedFile") as HTMLInputElement).files?.[0];
-    if (!file || !d.currentVersionId || !signerName.trim()) return;
+    if (!d.currentVersionId || !signerName.trim()) return;
     setBusy(true);
     setMessage(null);
     try {
       const body = new FormData();
-      body.append("file", file);
+      // No file: the saved Finekarts signature and stamp are placed after the buyer's signature.
+      if (file) body.append("file", file);
       body.append("versionId", d.currentVersionId);
       body.append("signatoryName", signerName.trim());
       const res = await fetch(`/api/transactions/${transactionId}/documents/${d.id}/sign`, {
@@ -436,9 +437,9 @@ export function AdminSevenSteps({
                                 onChange={(e) => setSignerName(e.target.value)}
                                 required
                               />
-                              <input name="signedFile" type="file" required className="text-xs" />
+                              <input name="signedFile" type="file" className="text-xs" title="Optional: leave empty to use the saved Finekarts signature and stamp" />
                               <button type="submit" className="btn btn-primary text-xs" disabled={busy}>
-                                {busy ? "Saving…" : "Upload signed copy"}
+                                {busy ? "Saving…" : "Sign now (saved signature and stamp, or the file chosen)"}
                               </button>
                             </form>
                           ) : null}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BuyerLcDetailsForm } from "@/components/portal/BuyerLcDetailsForm";
 import { RWA_DESCRIPTION } from "@/lib/banking/rwa";
 import { LC_DEADLINE_DEFAULT_BUSINESS, LC_DEADLINE_HOURS } from "@/lib/contracts/psa-terms";
+import { PassportCamera } from "@/components/portal/PassportCamera";
 
 export type ProcessStep = "psa" | "invoice" | "banking";
 
@@ -340,6 +341,7 @@ export function BuyerProcessPanel({
               >
                 {hasPassport ? "Replace passport" : "Upload passport"}
               </button>
+              <div className="mt-2"><PassportCamera onFile={(f) => void uploadPassport(f)} /></div>
             </div>
           </div>
 
