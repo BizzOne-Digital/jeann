@@ -120,6 +120,11 @@ export async function buildDocumentPrefill(
   const { CompanyBankDetails } = await import("@/models");
   const companyDoc = (await CompanyBankDetails.findOne({ key: "default" }).lean()) as CompanyDoc | null;
   const co = resolveCompany(companyDoc);
+  // Finekarts' own letterhead and party details on every document, whichever side of the order Finekarts is on.
+  out.finekartsAddress = co.address;
+  out.finekartsCourierAddress = co.courierAddress;
+  out.finekartsTelephone = co.telephone;
+  out.finekartsEmail = co.email;
   if (tx.side === "supplier") {
     // Finekarts buys from the supplier: Finekarts is the buyer.
     out.buyerAddress = co.address;

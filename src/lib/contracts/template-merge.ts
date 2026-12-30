@@ -1,3 +1,4 @@
+import { FINEKARTS_DETAILS } from "@/lib/contracts/company-details";
 /** Pure placeholder merge for document templates. Missing values render as a blank line marker. */
 
 export const PLACEHOLDERS = [
@@ -78,6 +79,12 @@ export const PLACEHOLDERS = [
   "sellerEmail",
   "supplierRegNumber",
   "finekartsRegNumber",
+  "finekartsAddress",
+  "finekartsCourierAddress",
+  "finekartsTelephone",
+  "finekartsEmail",
+  "finekartsAddressUpper",
+  "finekartsEmailUpper",
   "finekartsBusinessNumber",
   "finekartsFederalTaxId",
   "supplierScoRef",
@@ -102,6 +109,14 @@ export function placeholderValues(
     if (k.startsWith("_") || v === undefined || v === null || v === "") continue;
     out[k] = String(v);
   }
+  // Finekarts' own contact details: the saved company details when they are in the data, the standard ones otherwise.
+  out.finekartsAddress ||= FINEKARTS_DETAILS.address;
+  out.finekartsCourierAddress ||= FINEKARTS_DETAILS.courierAddress;
+  out.finekartsTelephone ||= FINEKARTS_DETAILS.telephone;
+  out.finekartsEmail ||= FINEKARTS_DETAILS.email;
+  // The bank messages (SWIFT style) are written in capitals.
+  out.finekartsAddressUpper = out.finekartsAddress.toUpperCase();
+  out.finekartsEmailUpper = out.finekartsEmail.toUpperCase();
   if (out.buyer && !out.buyerName) out.buyerName = out.buyer;
   if (out.seller && !out.sellerName) out.sellerName = out.seller;
   if (extra.transactionNumber) out.transactionNumber = extra.transactionNumber;
@@ -206,6 +221,12 @@ export const PLACEHOLDER_LABELS: Record<string, string> = {
   sellerEmail: "SUPPLIER CORPORATE EMAIL",
   supplierRegNumber: "SUPPLIER REGISTRATION / EXPORT LICENSE NO.",
   finekartsRegNumber: "ONTARIO / FEDERAL CORP. NO.",
+  finekartsAddress: "FINEKARTS ADDRESS",
+  finekartsCourierAddress: "FINEKARTS COURIER ADDRESS",
+  finekartsTelephone: "FINEKARTS TELEPHONE",
+  finekartsEmail: "FINEKARTS EMAIL",
+  finekartsAddressUpper: "FINEKARTS ADDRESS",
+  finekartsEmailUpper: "FINEKARTS EMAIL",
   finekartsBusinessNumber: "BUSINESS NUMBER",
   finekartsFederalTaxId: "FEDERAL TAX ID",
   supplierScoRef: "SUPPLIER SCO / OFFER REF. NO.",

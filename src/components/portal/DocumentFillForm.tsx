@@ -20,7 +20,7 @@ type FormData = {
 };
 
 /** Filled by the platform itself, never typed: shown in the preview but not offered as a box. */
-const AUTOMATIC = new Set(["date", "transactionNumber", "buyerSignature"]);
+const AUTOMATIC = new Set(["date", "transactionNumber", "buyerSignature", "finekartsAddress", "finekartsCourierAddress", "finekartsTelephone", "finekartsEmail", "finekartsAddressUpper", "finekartsEmailUpper"]);
 /** Long, multi-line parts get a larger box. */
 const LONG = new Set(["specificationBlock", "requiredDocuments", "lcDocuments", "confirmationInstructions"]);
 
