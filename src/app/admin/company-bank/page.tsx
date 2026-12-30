@@ -11,7 +11,7 @@ export default async function CompanyBankPage() {
   const ctx = session.userId ? await getAuthContext(String(session.userId)) : null;
   const canEdit = Boolean(ctx && hasPermission(ctx.permissions, "users:write"));
   return (
-    <PortalPage title="Company bank details" description="Finekarts' bank details for documents. Managers only. Not shown on the public site.">
+    <PortalPage title="Company details for documents" description="Finekarts' address, contact, signatory, corporation, business and tax numbers and bank details. Managers only. Not shown on the public site.">
       {canEdit ? <AdminCompanyBank /> : <p className="rounded border border-[var(--line)] p-4 text-sm text-[var(--stone)]">Only managers can view and edit these details.</p>}
     </PortalPage>
   );

@@ -17,7 +17,7 @@ import { lcDeadlineLabel, missingPsaClauses, normalizeLcDeadlineHours, PROFORMA_
 import { embedRichFonts, renderRichText } from "@/lib/documents/rich-text-pdf";
 import { loadCompanyImage } from "@/lib/documents/signature-image";
 import { bankPrefill } from "@/lib/company/bank-details";
-import { FINEKARTS_DETAILS } from "@/lib/contracts/company-details";
+import { resolveCompany, type CompanyDoc } from "@/lib/company/company-details";
 import { amountInWords } from "@/lib/finance/amount-words";
 import { swiftDate } from "@/lib/contracts/lc-dates";
 import { DEFAULT_INSPECTION, isPlaceholderText, lcDocumentsBlock, productLine, requiredDocumentsBlock, specificationToBlock } from "@/lib/products/document-fields";
@@ -116,28 +116,33 @@ export async function buildDocumentPrefill(
         .filter(Boolean)
         .join(", ")
     : "";
+  // Finekarts' own details: what a manager saved on the Company details page, or the standard ones while a box is empty.
+  const { CompanyBankDetails } = await import("@/models");
+  const companyDoc = (await CompanyBankDetails.findOne({ key: "default" }).lean()) as CompanyDoc | null;
+  const co = resolveCompany(companyDoc);
   if (tx.side === "supplier") {
     // Finekarts buys from the supplier: Finekarts is the buyer.
-    out.buyerAddress = FINEKARTS_DETAILS.address;
-    out.buyerTelephone = FINEKARTS_DETAILS.telephone;
-    out.buyerEmail = FINEKARTS_DETAILS.email;
-    out.buyerContact = FINEKARTS_DETAILS.representative;
-    out.buyerSignatory = FINEKARTS_DETAILS.representative;
-    out.buyerTitle = FINEKARTS_DETAILS.representativeTitle;
-    out.documentsAddress = FINEKARTS_DETAILS.courierAddress;
+    out.buyerAddress = co.address;
+    out.buyerTelephone = co.telephone;
+    out.buyerEmail = co.email;
+    out.buyerContact = co.signatoryName;
+    out.buyerSignatory = co.signatoryName;
+    out.buyerTitle = co.signatoryTitle;
+    out.documentsAddress = co.courierAddress;
     if (orgAddress) out.sellerAddress = orgAddress;
     if (org?.registrationNumber) out.supplierRegNumber = org.registrationNumber;
   } else {
     if (orgAddress) out.buyerAddress = orgAddress;
     if (org?.registrationNumber) out.buyerRegNumber = org.registrationNumber;
-    out.sellerAddress = FINEKARTS_DETAILS.address;
-    out.sellerContact = FINEKARTS_DETAILS.representative;
-    out.sellerRepresentative = FINEKARTS_DETAILS.representative;
-    out.sellerTitle = FINEKARTS_DETAILS.representativeTitle;
-    out.documentsAddress = FINEKARTS_DETAILS.courierAddress;
+    out.sellerAddress = co.address;
+    out.sellerContact = co.signatoryName;
+    out.sellerRepresentative = co.signatoryName;
+    out.sellerTitle = co.signatoryTitle;
+    out.sellerTelephone = co.telephone;
+    out.sellerEmail = co.email;
+    out.documentsAddress = co.courierAddress;
     // Finekarts is the seller on a buyer order, so its own bank details (entered once by a manager) fill the seller bank parts.
-    const { CompanyBankDetails } = await import("@/models");
-    Object.assign(out, bankPrefill(await CompanyBankDetails.findOne({ key: "default" }).lean()));
+    Object.assign(out, bankPrefill(companyDoc));
   }
   // Details the organization entered in its own portal fill the contact, signatory, consignee and bank parts.
   // Nothing that is already set above is overwritten, and staff can still correct any field by hand.
@@ -173,10 +178,13 @@ export async function buildDocumentPrefill(
   // reference of the purchase request the order was opened from. Both used to be left red.
   const { SiteSettings, PurchaseRequest } = await import("@/models");
   const site = await SiteSettings.findOne({ key: "default" }).select("corporationNumber").lean();
-  if (site?.corporationNumber) {
-    out.sellerRegNumber = site.corporationNumber;
-    out.finekartsRegNumber = site.corporationNumber;
+  const corporationNumber = co.corporationNumber || site?.corporationNumber;
+  if (corporationNumber) {
+    out.sellerRegNumber = corporationNumber;
+    out.finekartsRegNumber = corporationNumber;
   }
+  if (co.businessNumber) out.finekartsBusinessNumber = co.businessNumber;
+  if (co.federalTaxId) out.finekartsFederalTaxId = co.federalTaxId;
   // On the supplier order the ICPO is the buyer's ICPO: its reference and specification come from the linked buyer order.
   let icpoSourceId = tx.sourcePurchaseRequestId;
   if (!icpoSourceId && tx.side === "supplier" && tx.linkedTransactionId) {

@@ -64,7 +64,7 @@ const GROUPS: PortalLinkGroup[] = [
     defaultOpen: true,
     links: [
       { label: "Employees & Roles", href: "/admin/employees" },
-      { label: "Company bank details", href: "/admin/company-bank" },
+      { label: "Company details for documents", href: "/admin/company-bank" },
     ],
   },
   {
