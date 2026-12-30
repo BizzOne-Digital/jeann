@@ -19,9 +19,9 @@ describe("PassportCamera", () => {
   it("offers a camera button and explains when the browser has no camera", async () => {
     Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
     const { host, onFile } = await mount();
-    expect(host.textContent).toContain("Take photo with camera");
+    expect(host.textContent).toContain("Take photo of passport");
     await click(host.querySelector("button"));
-    expect(host.textContent).toContain("choose a file instead");
+    expect(host.textContent).toContain("upload a file instead");
     expect(onFile).not.toHaveBeenCalled();
   });
 
@@ -41,5 +41,20 @@ describe("PassportCamera", () => {
     expect(host.textContent).toContain("Capture photo");
     await click(Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Cancel"));
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+describe("PassportCamera upload alternative", () => {
+  it("keeps the camera as the main button and offers an upload link", async () => {
+    Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+    const { host, onFile } = await mount();
+    expect(host.querySelector("button")?.textContent).toBe("Take photo of passport");
+    expect(host.textContent).toContain("Or upload a file instead");
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["x"], "scan.pdf", { type: "application/pdf" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(onFile).toHaveBeenCalledWith(file);
+    expect(host.textContent).toContain("File attached: scan.pdf");
   });
 });

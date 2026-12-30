@@ -104,10 +104,9 @@ export function PsaSignForm({ transactionId, docId, onDone }: { transactionId: s
           <input type="file" accept="image/png,image/jpeg" onChange={(e) => setStamp(e.target.files?.[0] ?? null)} />
         </label>
       ) : null}
-      <label className="grid gap-1 text-sm">Director's passport copy (PDF, PNG or JPG)
-        <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setPassport(e.target.files?.[0] ?? null)} />
-      </label>
-      <PassportCamera onFile={setPassport} />
+      <div className="grid gap-1 text-sm"><span>Director's passport copy</span>
+        <PassportCamera onFile={setPassport} />
+      </div>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>I have read the PSA and I agree to it. I sign it for the company I am authorized to represent.</span></label>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}

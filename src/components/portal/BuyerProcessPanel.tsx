@@ -79,7 +79,6 @@ export function BuyerProcessPanel({
   const [error, setError] = useState<string | null>(null);
   const [signDocId, setSignDocId] = useState<string | null>(null);
   const [signerName, setSignerName] = useState("");
-  const passportInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     fetch("/api/portal/buyer/transactions", { credentials: "same-origin" })
@@ -155,7 +154,6 @@ export function BuyerProcessPanel({
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
       setBusy(false);
-      if (passportInput.current) passportInput.current.value = "";
     }
   }
 
@@ -318,30 +316,12 @@ export function BuyerProcessPanel({
               <div>
                 <p className="font-semibold text-[var(--navy)]">Passport copy of the signer</p>
                 <p className="text-xs text-[var(--stone)]">
-                  Upload this before you return the signed PSA.
+                  Take a photo of the passport with your camera (or upload a file) before you return the signed PSA. A new copy replaces the earlier one.
                 </p>
               </div>
             </div>
             <div>
-              <input
-                ref={passportInput}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadPassport(f);
-                }}
-              />
-              <button
-                type="button"
-                className="btn btn-primary text-sm"
-                disabled={busy}
-                onClick={() => passportInput.current?.click()}
-              >
-                {hasPassport ? "Replace passport" : "Upload passport"}
-              </button>
-              <div className="mt-2"><PassportCamera onFile={(f) => void uploadPassport(f)} /></div>
+              <PassportCamera busy={busy} onFile={(f) => void uploadPassport(f)} />
             </div>
           </div>
 

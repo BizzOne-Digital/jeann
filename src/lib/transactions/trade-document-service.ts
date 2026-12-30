@@ -1116,6 +1116,21 @@ export async function uploadTransactionDocument(input: {
     internalOnly: false,
   });
 
+  // A new passport copy replaces the signer's earlier one: only one stays active (the earlier file is kept, archived).
+  if (input.documentType === "passport_copy") {
+    const { Document: PassportDoc } = await import("@/models");
+    await PassportDoc.updateMany(
+      {
+        transactionId: new Types.ObjectId(input.transactionId),
+        documentType: "passport_copy",
+        createdByUserId: new Types.ObjectId(input.actorUserId),
+        _id: { $ne: doc._id },
+        workflowStatus: { $ne: "archived" },
+      },
+      { $set: { workflowStatus: "archived" } },
+    );
+  }
+
   const storageKey = `trade/${input.organizationId}/${input.transactionId}/${doc._id}/v1-${nanoid(12)}`;
   const storage = getStorageProvider();
   await storage.putPrivate({
