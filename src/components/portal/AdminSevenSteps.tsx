@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { DocumentFillForm } from "@/components/portal/DocumentFillForm";
+import { PassportCamera } from "@/components/portal/PassportCamera";
 
 type Doc = {
   id: string;
@@ -220,6 +221,9 @@ export function AdminSevenSteps({
   const [signDocId, setSignDocId] = useState<string | null>(null);
   const [signerName, setSignerName] = useState("");
   const [fillOpen, setFillOpen] = useState<string | null>(null);
+  const [uploadSel, setUploadSel] = useState("");
+  const [passportFile, setPassportFile] = useState<File | null>(null);
+  const [cameraKey, setCameraKey] = useState(0);
 
   /** Finekarts signs and stamps the PSA: upload the signed copy and record who signed. */
   async function signDoc(e: FormEvent<HTMLFormElement>, d: Doc) {
@@ -314,9 +318,12 @@ export function AdminSevenSteps({
   async function upload(e: FormEvent<HTMLFormElement>, step: StepDef) {
     e.preventDefault();
     const form = e.currentTarget;
-    const file = (form.elements.namedItem("file") as HTMLInputElement).files?.[0];
     const type = (form.elements.namedItem("type") as HTMLSelectElement).value;
-    if (!file) return;
+    const file = type === "passport_copy" ? passportFile : (form.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
+    if (!file) {
+      if (type === "passport_copy") setMessage("Take a photo of the passport or choose a file first.");
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -334,6 +341,8 @@ export function AdminSevenSteps({
       if (!res.ok) throw new Error(json.error ?? "Upload failed");
       setMessage("Uploaded and submitted for review.");
       form.reset();
+      setPassportFile(null);
+      setCameraKey((k) => k + 1);
       onChanged();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Upload failed.");
@@ -468,14 +477,18 @@ export function AdminSevenSteps({
                   ) : null}
                   {!isLocked && uploadTypes.length > 0 ? (
                     <form onSubmit={(e) => upload(e, step)} className="flex flex-wrap items-center gap-2">
-                      <select name="type" className="field">
+                      <select name="type" className="field" value={uploadTypes.some((t) => t.value === uploadSel) ? uploadSel : uploadTypes[0].value} onChange={(e) => setUploadSel(e.target.value)}>
                         {uploadTypes.map((t) => (
                           <option key={t.value} value={t.value}>
                             {t.label}
                           </option>
                         ))}
                       </select>
-                      <input name="file" type="file" required className="text-xs" />
+                      {(uploadTypes.some((t) => t.value === uploadSel) ? uploadSel : uploadTypes[0].value) === "passport_copy" ? (
+                        <div className="w-full"><PassportCamera key={cameraKey} busy={busy} onFile={setPassportFile} /></div>
+                      ) : (
+                        <input name="file" type="file" required className="text-xs" />
+                      )}
                       <button type="submit" className="btn btn-primary text-xs" disabled={busy}>
                         {busy ? "Uploading…" : "Upload"}
                       </button>

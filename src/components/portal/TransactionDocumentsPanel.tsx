@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { PassportCamera } from "@/components/portal/PassportCamera";
 import { ProcedureAcceptance } from "@/components/portal/ProcedureAcceptance";
 
 type Doc = {
@@ -51,6 +52,8 @@ export function TransactionDocumentsPanel({
   );
   const [signDocId, setSignDocId] = useState<string | null>(null);
   const [signerName, setSignerName] = useState("");
+  const [passportFile, setPassportFile] = useState<File | null>(null);
+  const [cameraKey, setCameraKey] = useState(0);
 
   async function signAndReturn(e: FormEvent<HTMLFormElement>, d: Doc) {
     e.preventDefault();
@@ -101,8 +104,8 @@ export function TransactionDocumentsPanel({
     e.preventDefault();
     if (!canUpload) return;
     const form = e.currentTarget;
-    const fileInput = form.elements.namedItem("file") as HTMLInputElement;
-    const file = fileInput.files?.[0];
+    const fileInput = form.elements.namedItem("file") as HTMLInputElement | null;
+    const file = docType === "passport_copy" ? passportFile : fileInput?.files?.[0];
     if (!file) return;
 
     setBusy(true);
@@ -123,6 +126,8 @@ export function TransactionDocumentsPanel({
       if (!res.ok) throw new Error(json.error ?? "Upload failed");
       setMessage("Document uploaded and submitted for review.");
       form.reset();
+      setPassportFile(null);
+      setCameraKey((k) => k + 1);
       onUploaded?.();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Upload failed.");
@@ -232,8 +237,12 @@ export function TransactionDocumentsPanel({
               />
             </label>
           </div>
-          <input className="field text-sm" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required />
-          <button className="btn btn-primary" type="submit" disabled={busy}>
+          {docType === "passport_copy" ? (
+            <PassportCamera key={cameraKey} busy={busy} onFile={setPassportFile} />
+          ) : (
+            <input className="field text-sm" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required />
+          )}
+          <button className="btn btn-primary" type="submit" disabled={busy || (docType === "passport_copy" && !passportFile)}>
             {busy ? "Uploading…" : "Upload & submit"}
           </button>
         </form>
