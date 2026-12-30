@@ -60,6 +60,11 @@ const GROUPS: PortalLinkGroup[] = [
     ],
   },
   {
+    title: "Staff",
+    defaultOpen: true,
+    links: [{ label: "Employees & Roles", href: "/admin/employees" }],
+  },
+  {
     title: "Website content",
     links: [
       { label: "Website Pages", href: "/admin/pages" },
@@ -73,7 +78,6 @@ const GROUPS: PortalLinkGroup[] = [
   {
     title: "System and security",
     links: [
-      { label: "Employees & Roles", href: "/admin/employees" },
       { label: "Approvals", href: "/admin/approvals" },
       { label: "Integrations", href: "/admin/integrations" },
       { label: "Logistics companies", href: "/admin/carriers" },

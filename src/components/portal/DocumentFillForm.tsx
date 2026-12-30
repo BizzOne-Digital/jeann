@@ -88,6 +88,10 @@ export function DocumentFillForm({
   const [lcHours, setLcHours] = useState(String(LC_DEADLINE_HOURS));
   const [lcBusiness, setLcBusiness] = useState(LC_DEADLINE_DEFAULT_BUSINESS);
   const [offerExtra, setOfferExtra] = useState({ currency: "USD", unit: "MT" });
+  // Entries are kept in this browser while the form is being filled, so a refresh or a closed tab does not lose them.
+  const draftKey = `finekarts-fill-draft:${transactionId}:${documentType}`;
+  const [restored, setRestored] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +107,54 @@ export function DocumentFillForm({
       cancelled = true;
     };
   }, [transactionId, documentType]);
+
+  useEffect(() => {
+    if (!form || restored) return;
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (raw) {
+        const d = JSON.parse(raw) as { edits?: Record<string, string>; offerExtra?: { currency: string; unit: string }; lcHours?: string; lcBusiness?: boolean; savedAt?: string };
+        if (d.edits && typeof d.edits === "object") setEdits(d.edits);
+        if (d.offerExtra?.currency && d.offerExtra?.unit) setOfferExtra(d.offerExtra);
+        if (typeof d.lcHours === "string") setLcHours(d.lcHours);
+        if (typeof d.lcBusiness === "boolean") setLcBusiness(d.lcBusiness);
+        if (d.savedAt) setSavedAt(d.savedAt);
+      }
+    } catch {
+      /* unreadable saved entries are ignored */
+    }
+    setRestored(true);
+  }, [form, restored, draftKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const t = window.setTimeout(() => {
+      try {
+        if (Object.keys(edits).length === 0) {
+          window.localStorage.removeItem(draftKey);
+          return;
+        }
+        const at = new Date().toISOString();
+        window.localStorage.setItem(draftKey, JSON.stringify({ edits, offerExtra, lcHours, lcBusiness, savedAt: at }));
+        setSavedAt(at);
+      } catch {
+        /* storage may be full or blocked: the form still works, it just does not keep the entries */
+      }
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [edits, offerExtra, lcHours, lcBusiness, restored, draftKey]);
+
+  function clearSaved() {
+    if (!window.confirm("Clear everything you typed in this form and start again from the standard text?")) return;
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      /* nothing to clear */
+    }
+    setEdits({});
+    setOfferExtra({ currency: "USD", unit: "MT" });
+    setSavedAt(null);
+  }
 
   const fields = useMemo(() => (form?.blocks ? fieldsOf(form.blocks, form.labels ?? {}) : []), [form]);
   const values = useMemo(() => {
@@ -161,6 +213,13 @@ export function DocumentFillForm({
         });
         setMsg(`${title} v${j.version} generated as a draft PDF. Approve and send it from the Documents tab.`);
       }
+      // The draft is now stored on the order, so the copy kept in this browser is no longer needed.
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        /* nothing to clear */
+      }
+      setSavedAt(null);
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not generate the document.");
@@ -184,6 +243,16 @@ export function DocumentFillForm({
         </span>
       </div>
       {form.loadedDefaults ? <p className="text-xs text-[var(--stone)]">The standard skeleton was loaded because none was published yet.</p> : null}
+      <p className="text-xs text-[var(--stone)]">
+        {savedAt
+          ? `What you type is saved automatically on this computer (last saved ${new Date(savedAt).toLocaleTimeString()}). It is cleared once you generate the document.`
+          : "What you type is saved automatically on this computer, so a refresh does not lose it."}{" "}
+        {savedAt ? (
+          <button type="button" className="underline" onClick={clearSaved}>
+            Clear my entries
+          </button>
+        ) : null}
+      </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           {isOffer ? (
