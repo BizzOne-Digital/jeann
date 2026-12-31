@@ -1,3 +1,4 @@
+import { ttlCached } from "@/lib/cache/ttl-cache";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 import { SEED_TESTIMONIALS } from "@/lib/content/testimonials-seed";
 import {
@@ -55,6 +56,10 @@ function fromSeed(): PublicTestimonial[] {
 }
 
 export async function getPublishedTestimonials(): Promise<PublicTestimonial[]> {
+  return ttlCached("published-testimonials", 30_000, readPublishedTestimonials);
+}
+
+async function readPublishedTestimonials(): Promise<PublicTestimonial[]> {
   if (!isMongoConfigured()) return fromSeed();
   const conn = await tryConnectMongo();
   if (!conn) return fromSeed();

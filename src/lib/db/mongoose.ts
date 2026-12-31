@@ -31,10 +31,21 @@ export async function connectMongo(): Promise<typeof mongoose> {
     globalCache.promise = mongoose.connect(env.MONGODB_URI, {
       dbName: env.MONGODB_DB_NAME,
       bufferCommands: false,
+      // Fail fast (the default waits 30 seconds) so a slow or blocked database does not freeze every page.
+      // Set MONGO_AUTO_INDEX=false once the indexes exist: otherwise every cold start re-checks about 230 indexes.
+      autoIndex: process.env.MONGO_AUTO_INDEX !== "false",
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
     });
   }
 
-  globalCache.conn = await globalCache.promise;
+  try {
+    globalCache.conn = await globalCache.promise;
+  } catch (error) {
+    // A failed attempt must not be remembered: the next request tries again.
+    globalCache.promise = null;
+    throw error;
+  }
   return globalCache.conn;
 }
 

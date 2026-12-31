@@ -1,5 +1,6 @@
 import type { SeedCategory, SeedProduct } from "./seed-catalog";
 import { getMergedCategories } from "./products-catalog";
+import { ttlCached } from "@/lib/cache/ttl-cache";
 import { getPublicSiteSettings } from "./site-settings-public";
 
 export async function getPublicSite() {
@@ -9,12 +10,14 @@ export async function getPublicSite() {
 
 export { getPublicSiteSettings };
 
+const cachedCategories = () => ttlCached("public-categories", 30_000, getMergedCategories);
+
 export async function getPublicCategories(): Promise<SeedCategory[]> {
-  return getMergedCategories();
+  return cachedCategories();
 }
 
 export async function getPublicCategory(slug: string): Promise<SeedCategory | undefined> {
-  const categories = await getMergedCategories();
+  const categories = await cachedCategories();
   return categories.find((c) => c.slug === slug);
 }
 

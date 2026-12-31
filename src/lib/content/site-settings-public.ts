@@ -1,4 +1,5 @@
 import { SITE } from "./seed-catalog";
+import { ttlCached } from "@/lib/cache/ttl-cache";
 import { isMongoConfigured, tryConnectMongo } from "@/lib/db/mongoose";
 
 export type PublicSocialLink = {
@@ -20,6 +21,10 @@ export type PublicSiteSettings = {
 };
 
 export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
+  return ttlCached("public-site-settings", 30_000, readPublicSiteSettings);
+}
+
+async function readPublicSiteSettings(): Promise<PublicSiteSettings> {
   const fallback: PublicSiteSettings = {
     name: SITE.name,
     headline: SITE.headline,

@@ -29,8 +29,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const categories = await getPublicCategories();
-  const cms = await getPublishedPage("home");
+  const [categories, cms, testimonials] = await Promise.all([
+    getPublicCategories(),
+    getPublishedPage("home"),
+    getPublishedTestimonials(),
+  ]);
   const connection = getEffectiveSectionFields(cms, "connection");
   const sourced = getEffectiveSectionFields(cms, "sourced");
   const home1 = connection.image1 || "/images/home-1.png";
@@ -38,7 +41,6 @@ export default async function HomePage() {
   const home3 =
     sourced.image || "/images/home/responsible-sourcing-aerial.jpg";
   const sectionCms = (id: string) => getEffectiveSectionFields(cms, id);
-  const testimonials = await getPublishedTestimonials();
   const featuredTestimonial = testimonials[0] ?? null;
 
   return (

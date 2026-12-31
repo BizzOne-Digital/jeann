@@ -1,3 +1,4 @@
+import { ttlCached } from "@/lib/cache/ttl-cache";
 import type { PageSection } from "@/models/Page";
 import { cmsField } from "@/lib/content/cms-field";
 import {
@@ -149,6 +150,11 @@ export async function getEditablePage(slug: string): Promise<EditablePage | null
 
 /** Public site: returns published CMS content only. */
 export async function getPublishedPage(slug: string): Promise<EditablePage | null> {
+  return ttlCached(`published-page:${slug}`, 30_000, () => readPublishedPage(slug));
+}
+
+/** Uncached read, for the admin editor, so editors always see their latest saved content. */
+export async function readPublishedPage(slug: string): Promise<EditablePage | null> {
   const page = await getEditablePage(slug);
   if (!page || page.status !== "published") {
     const registry = getRegistryPage(slug);
@@ -171,7 +177,7 @@ export async function getAdminPageForEditor(slug: string): Promise<EditablePage 
   if (!registry) return null;
 
   const stored = await getEditablePage(slug);
-  const live = await getPublishedPage(slug);
+  const live = await readPublishedPage(slug);
   // Draft/archived copy lives in Mongo only — do not show registry defaults in the editor.
   const contentBase =
     stored && stored.status !== "published"
